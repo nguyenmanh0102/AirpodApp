@@ -1,0 +1,11 @@
+package com.vmtt.podsfake.core.bluetooth.aacp.types
+
+sealed interface RTBuddyPayload {
+    val descriptor: RTBuddyDescriptor
+}
+
+data class UnknownBuddyPayload(
+    override val descriptor: RTBuddyDescriptor,
+    val descriptorValue: UInt,
+    val data: ByteArray,
+) : RTBuddyPayload

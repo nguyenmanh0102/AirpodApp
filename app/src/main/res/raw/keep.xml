@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Module Vector tra drawable theo tên (getIdentifier) khi hiển thị
+     icon AirPods trong Bluetooth/Settings, nên thu gọn tài nguyên ở
+     bản release không được xoá drawable nào. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/*" />

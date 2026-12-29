@@ -1,0 +1,320 @@
+/*
+    Pods - màn hình bộ chỉnh âm (Miuix / Liquid Glass).
+    Based on LibrePods (GPL-3.0).
+*/
+
+package com.vmtt.podsfake.presentation.screens.apple
+import com.vmtt.podsfake.i18n.tr
+
+import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.visible
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
+import kotlinx.coroutines.flow.debounce
+import com.vmtt.podsfake.R
+import com.vmtt.podsfake.presentation.design.AudioFilterSection
+import com.vmtt.podsfake.presentation.design.PodsCard
+import com.vmtt.podsfake.presentation.design.PodsChoiceRow
+import com.vmtt.podsfake.presentation.design.PodsDeepScaffold
+import com.vmtt.podsfake.audio.eqPresetById
+import com.vmtt.podsfake.presentation.design.EqPresetPicker
+import com.vmtt.podsfake.presentation.design.PodsEqGraph
+import com.vmtt.podsfake.presentation.design.PodsPrimaryButton
+import com.vmtt.podsfake.presentation.design.PodsSection
+import com.vmtt.podsfake.presentation.viewmodel.AppleUiState
+import com.vmtt.podsfake.presentation.viewmodel.AppleViewModel
+import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.milliseconds
+
+@Composable
+fun EqualizerRoute(
+    viewModel: AppleViewModel,
+    navigateBack: (() -> Unit)?
+) {
+    val uiState by viewModel.uiState.collectAsState()
+
+    EqualizerScreen(
+        uiState = uiState,
+        navigateBack = navigateBack,
+        setCustomEqEnabled = viewModel::setCustomEqEnabled,
+        setCustomEq = viewModel::setCustomEq,
+        setAudioFilterFx = viewModel::setAudioFilterFx
+    )
+}
+
+// Preset dùng chung thư viện EqPresetCatalog, ánh xạ xuống
+// Trầm/Trung/Cao khi áp dụng cho AirPods.
+
+private const val EQ_PREFS = "pods_audio"
+private const val EQ_PRESET_KEY = "eq_preset"
+private const val EQ_PRESET_CUSTOM = "custom"
+
+@Composable
+fun EqualizerScreen(
+    uiState: AppleUiState,
+    navigateBack: (() -> Unit)?,
+    setCustomEqEnabled: (Boolean) -> Unit,
+    setCustomEq: (Int, Int, Int) -> Unit,
+    setAudioFilterFx: (String, Boolean, Int) -> Unit = { _, _, _ -> }
+) {
+    val state = uiState.state
+    val customEq = state.customEq
+    val scrollState = rememberScrollState()
+    val context = LocalContext.current
+    var selectedPreset by remember {
+        mutableStateOf(
+            context.getSharedPreferences(EQ_PREFS, android.content.Context.MODE_PRIVATE)
+                .getString(EQ_PRESET_KEY, EQ_PRESET_CUSTOM)
+                // Id preset bản cũ trước thư viện dùng chung.
+                ?.replace("warm_bass", "bass_warm")
+                ?: EQ_PRESET_CUSTOM
+        )
+    }
+
+    fun savePreset(id: String) {
+        selectedPreset = id
+        context.getSharedPreferences(EQ_PREFS, android.content.Context.MODE_PRIVATE)
+            .edit().putString(EQ_PRESET_KEY, id).apply()
+    }
+
+    PodsDeepScaffold(
+        title = stringResource(R.string.equalizer),
+        subtitle = tr(R.string.ui_d3bedd49bb),
+        navigateBack = navigateBack
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(scrollState)
+        ) {
+            val height = 200.dp
+            val maxOffset = with(LocalDensity.current) { height.toPx() } / 2
+
+            val offsets = remember(state.customEq) {
+                listOf(
+                    mutableFloatStateOf(lerp(maxOffset, -maxOffset, customEq.low.toFloat() / 100)),
+                    mutableFloatStateOf(lerp(maxOffset, -maxOffset, customEq.mid.toFloat() / 100)),
+                    mutableFloatStateOf(lerp(maxOffset, -maxOffset, customEq.high.toFloat() / 100))
+                )
+            }
+
+            val currentPreset by rememberUpdatedState(selectedPreset)
+            val currentEq by rememberUpdatedState(customEq)
+
+            LaunchedEffect(offsets) {
+                snapshotFlow {
+                    Triple(
+                        offsets[0].floatValue,
+                        offsets[1].floatValue,
+                        offsets[2].floatValue
+                    )
+                }
+                    .debounce(100.milliseconds)
+                    .collect { (lowF, midF, highF) ->
+                        val low =
+                            100 - ((lowF / (2 * maxOffset) + 0.5f) * 100).roundToInt()
+                        val mid =
+                            100 - ((midF / (2 * maxOffset) + 0.5f) * 100).roundToInt()
+                        val high =
+                            100 - ((highF / (2 * maxOffset) + 0.5f) * 100).roundToInt()
+
+                        // Kéo tay lệch khỏi preset đang chọn thì
+                        // chuyển thành Tuỳ chỉnh; áp preset không bị
+                        // ghi đè vì giá trị khớp preset.
+                        val presetLevels = eqPresetById(currentPreset)
+                            ?.airPodsLevels()
+                        val changedByHand = low != currentEq.low ||
+                            mid != currentEq.mid || high != currentEq.high
+                        if (presetLevels != null && changedByHand &&
+                            (low != presetLevels.first ||
+                                mid != presetLevels.second ||
+                                high != presetLevels.third)
+                        ) {
+                            savePreset(EQ_PRESET_CUSTOM)
+                        }
+
+                        setCustomEq(low, mid, high)
+                    }
+            }
+
+            val enabled = customEq.isEnabled()
+
+            PodsSection(title = tr(R.string.ui_baacf1bebf)) {
+                PodsChoiceRow(
+                    title = tr(R.string.ui_a8e308c4b1),
+                    subtitle = tr(R.string.ui_cee1794b1a),
+                    selected = !enabled,
+                    onClick = { setCustomEqEnabled(false) }
+                )
+                PodsChoiceRow(
+                    title = tr(R.string.ui_0b14e25bba),
+                    subtitle = tr(R.string.ui_751ee7062d),
+                    selected = enabled,
+                    onClick = { setCustomEqEnabled(true) }
+                )
+            }
+
+            PodsSection(
+                title = tr(R.string.ui_c634f9fdb0),
+                description = tr(R.string.ui_ea70a94f8e)
+            ) {
+                EqPresetPicker(
+                    selectedPresetId = selectedPreset,
+                    onSelect = { id ->
+                        val levels = eqPresetById(id)?.airPodsLevels()
+                        if (levels != null) {
+                            savePreset(id)
+                            setCustomEqEnabled(true)
+                            offsets[0].floatValue = lerp(
+                                maxOffset, -maxOffset,
+                                levels.first.toFloat() / 100,
+                            )
+                            offsets[1].floatValue = lerp(
+                                maxOffset, -maxOffset,
+                                levels.second.toFloat() / 100,
+                            )
+                            offsets[2].floatValue = lerp(
+                                maxOffset, -maxOffset,
+                                levels.third.toFloat() / 100,
+                            )
+                            setCustomEq(
+                                levels.first,
+                                levels.second,
+                                levels.third,
+                            )
+                        }
+                    },
+                )
+            }
+
+            Crossfade(
+                customEq.isEnabled()
+            ) { visible ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .visible(visible),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    EqualizerCard(
+                        lowOffset = offsets[0],
+                        midOffset = offsets[1],
+                        highOffset = offsets[2]
+                    )
+
+                    val resetButtonEnabled = remember { derivedStateOf { !offsets.all { it.floatValue == 0f } } }
+
+                    PodsPrimaryButton(
+                        text = stringResource(R.string.reset),
+                        enabled = resetButtonEnabled.value,
+                        onClick = {
+                            savePreset("balanced")
+                            offsets[0].floatValue = 0f
+                            offsets[1].floatValue = 0f
+                            offsets[2].floatValue = 0f
+                        }
+                    )
+                }
+            }
+
+            // Trình lọc âm phía điện thoại cho AirPods: một nơi duy
+            // nhất trong màn hình EQ, lưu riêng cho AirPods này.
+            PodsSection {
+                AudioFilterSection(
+                    eq = uiState.audioFilter,
+                    subtitleRes = R.string.audio_filter_airpods_subtitle,
+                    onChange = setAudioFilterFx,
+                )
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+        }
+    }
+}
+
+@Composable
+fun EqualizerCard(
+    lowOffset: MutableState<Float>,
+    midOffset: MutableState<Float>,
+    highOffset: MutableState<Float>
+) {
+    val height = 200.dp
+    val maxOffset = with(LocalDensity.current) { height.toPx() } / 2
+    val offsets = listOf(lowOffset, midOffset, highOffset)
+    // Mức ghi vào tai nghe là 0..100 với 50 trung tính; hiện trên
+    // biểu đồ theo dB tương đối ±10 dB cho dễ đọc như EQ 10 dải.
+    fun levelDb(offset: Float): Float {
+        val value = 100f - ((offset / (2 * maxOffset) + 0.5f) * 100f)
+        return (value - 50f) / 5f
+    }
+    PodsCard {
+        PodsEqGraph(
+            freqLabels = listOf(
+                tr(R.string.ui_06745f7927),
+                tr(R.string.ui_a77ba61590),
+                tr(R.string.ui_9553136bf6),
+            ),
+            levelsDb = offsets.map { levelDb(it.value) },
+            minDb = -10f,
+            maxDb = 10f,
+            onLevelChange = { index, levelDb ->
+                val value = (50f + levelDb * 5f).coerceIn(0f, 100f)
+                offsets[index].value =
+                    lerp(maxOffset, -maxOffset, value / 100f)
+            },
+        )
+    }
+}
+
+/**
+ * Bản xem trước dùng trong ghi chú cập nhật. Giữ nguyên tên hàm cũ để
+ * không phá nơi gọi; cả hai đều hiển thị giao diện Pods hiện tại.
+ */
+@androidx.compose.ui.tooling.preview.Preview(name = "Pods")
+@Composable
+fun EqualizerScreenPreviewApple() {
+    EqualizerScreenPreviewPods()
+}
+
+@androidx.compose.ui.tooling.preview.Preview(name = "Pods")
+@Composable
+fun EqualizerScreenPreviewMaterial() {
+    EqualizerScreenPreviewPods()
+}
+
+@Composable
+private fun EqualizerScreenPreviewPods() {
+    val state = remember { mutableStateOf(AppleUiState()) }
+
+    EqualizerScreen(
+        uiState = state.value,
+        navigateBack = null,
+        setCustomEqEnabled = { state.value = state.value.copy(state = state.value.state.copy(customEq = state.value.state.customEq.copy(state = if (it) 2 else 1))) },
+        setCustomEq = { low, mid, high -> state.value = state.value.copy(state = state.value.state.copy(customEq = state.value.state.customEq.copy(low = low, mid = mid, high = high))) }
+    )
+}

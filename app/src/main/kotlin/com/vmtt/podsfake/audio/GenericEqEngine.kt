@@ -1,0 +1,861 @@
+/*
+    Pods - EQ phía điện thoại cho thiết bị âm thanh hãng khác
+    (tai nghe/loa/thanh loa Bluetooth).
+
+    Cơ chế: bộ cân bằng Android (android.media.audiofx.Equalizer)
+    gắn vào luồng nhạc đang phát — phiên toàn cục (session 0) và các
+    phiên âm thanh mà ứng dụng nhạc công bố qua
+    ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION. Đây là EQ xử lý trên
+    điện thoại trước khi gửi qua Bluetooth, KHÔNG ghi vào thiết bị
+    như EQ của AirPods, và không mở kênh điều khiển riêng của hãng.
+
+    Giới hạn thật: một số ứng dụng nhạc không công bố phiên âm thanh
+    hoặc máy chặn hiệu ứng trên luồng toàn cục, khi đó EQ có thể
+    không nghe khác dù đã bật — giao diện hiện rõ trạng thái này.
+    Chỉ nên dùng một lớp EQ: tắt EQ trong app hãng/app nhạc khi đã
+    bật EQ tại đây để tránh chồng hai lớp.
+
+    Cài đặt (bật/tắt, preset, mức từng dải) lưu riêng theo địa chỉ
+    MAC của từng thiết bị và tự khôi phục khi thiết bị kết nối lại.
+    Trình lọc âm cũng dùng chung bộ hiệu ứng phía điện thoại này cho
+    AirPods, nhưng lưu dưới khóa riêng "airpods:<MAC>" và chỉ bật
+    năm hiệu ứng lọc âm; EQ 10 dải phía điện thoại không áp lên
+    AirPods, EQ 3 dải ghi vào tai nghe vẫn là đường riêng. Khi thiết
+    bị đang giữ luồng ngắt kết nối, hiệu ứng được tắt hoặc chuyển
+    sang thiết bị còn đang kết nối, không rò sang loa điện thoại.
+
+    Giao diện chỉnh 10 dải (31 Hz tới 16 kHz). Bộ EQ hệ thống trên
+    đa số máy chỉ có 5 dải phần cứng, nên mức 10 dải được nội suy
+    theo thang log tần số xuống đúng các dải hệ thống thật khi áp
+    dụng — chỉnh mịn hơn ở giao diện, giới hạn phần cứng vẫn là
+    số dải của máy. Mức đã lưu của bản 5 dải cũ được nội suy sang
+    10 dải khi đọc, preset cũ tính lại đúng theo preset.
+*/
+
+package com.vmtt.podsfake.audio
+import com.vmtt.podsfake.i18n.tr
+
+import com.vmtt.podsfake.R
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.media.audiofx.AudioEffect
+import android.media.audiofx.BassBoost
+import android.media.audiofx.DynamicsProcessing
+import android.media.audiofx.Equalizer
+import android.media.audiofx.LoudnessEnhancer
+import android.media.audiofx.PresetReverb
+import android.media.audiofx.Virtualizer
+import android.util.Log
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlin.math.ln
+import kotlin.math.roundToInt
+
+private const val TAG = "PodsGenericEq"
+private const val PREFS = "pods_generic_eq"
+
+data class GenericEqBand(
+    val index: Int,
+    val centerFreqHz: Int,
+    val minLevelMb: Int,
+    val maxLevelMb: Int,
+)
+
+data class GenericEqPreset(
+    val id: String,
+    private val labelRes: Int,
+    /** Điểm neo (tần số Hz -> mức dB), nội suy theo thang log tần số. */
+    val anchors: List<Pair<Int, Float>>,
+) {
+    // Đọc nhãn lúc hiển thị để đổi ngôn ngữ không đóng băng nhãn cũ.
+    val label: String get() = eqPresetById(id)?.label ?: tr(labelRes)
+}
+
+/** Tần số trung tâm 10 dải giao diện chỉnh, Hz. */
+val GENERIC_EQ_UI_FREQS_HZ: List<Int> =
+    listOf(31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000)
+
+/** Tần số 5 dải của bản cũ, dùng để chuyển mức đã lưu sang 10 dải. */
+private val LEGACY_EQ_FREQS_HZ = listOf(60, 230, 910, 3600, 14000)
+
+/** Thư viện preset dùng chung, xem EqPresetCatalog. */
+val GENERIC_EQ_PRESETS: List<GenericEqPreset> = EQ_PRESET_CATALOG.map { def ->
+    GenericEqPreset(
+        id = def.id,
+        labelRes = 0,
+        anchors = GENERIC_EQ_UI_FREQS_HZ.zip(def.gainsDb),
+    )
+}
+
+const val GENERIC_EQ_PRESET_CUSTOM = "custom"
+
+data class GenericEqState(
+    val mac: String = "",
+    val enabled: Boolean = false,
+    val presetId: String = "balanced",
+    val bands: List<GenericEqBand> = emptyList(),
+    /** Mức từng dải theo chỉ số dải, đơn vị millibel (100 = 1 dB). */
+    val levelsMb: List<Int> = emptyList(),
+    /** True khi đã gắn được ít nhất một bộ EQ vào luồng nhạc. */
+    val attached: Boolean = false,
+    /** Lý do chưa gắn được, hiện rõ trong giao diện thay vì im lặng. */
+    val attachNote: String? = null,
+    // Trình lọc âm: mỗi hiệu ứng bật/tắt + mức 0..100, lưu theo
+    // thiết bị, mặc định tắt. Xử lý tín hiệu thật trên điện thoại.
+    val fxBassEnabled: Boolean = false,
+    val fxBassLevel: Int = 40,
+    val fxVirtualizerEnabled: Boolean = false,
+    val fxVirtualizerLevel: Int = 40,
+    val fxLoudnessEnabled: Boolean = false,
+    val fxLoudnessLevel: Int = 30,
+    val fxDynamicsEnabled: Boolean = false,
+    val fxDynamicsLevel: Int = 40,
+    val fxReverbEnabled: Boolean = false,
+    val fxReverbLevel: Int = 20,
+    /** Hiệu ứng máy không hỗ trợ, hiện rõ thay vì im lặng. */
+    val fxUnsupported: Set<String> = emptySet(),
+)
+
+object GenericEqEngine {
+
+    private val _state = MutableStateFlow(GenericEqState())
+    val state: StateFlow<GenericEqState> = _state.asStateFlow()
+
+    // Trạng thái lọc âm AirPods tách riêng để giao diện hãng khác
+    // và AirPods không ghi đè trạng thái của nhau khi cùng kết nối.
+    private val _airPodsState = MutableStateFlow(GenericEqState())
+    val airPodsState: StateFlow<GenericEqState> =
+        _airPodsState.asStateFlow()
+
+    fun airPodsKey(mac: String): String = "airpods:$mac"
+
+    private var appContext: Context? = null
+    private var receiverRegistered = false
+    private var activeMac: String? = null
+    private val connectedKeys = linkedSetOf<String>()
+
+    // Bộ EQ theo phiên âm thanh; khóa 0 là luồng toàn cục.
+    private val equalizers = mutableMapOf<Int, Equalizer>()
+    private val bassBoosts = mutableMapOf<Int, BassBoost>()
+    private val virtualizers = mutableMapOf<Int, Virtualizer>()
+    private val loudnessEnhancers = mutableMapOf<Int, LoudnessEnhancer>()
+    private val reverbs = mutableMapOf<Int, PresetReverb>()
+    private val dynamicsProcessors = mutableMapOf<Int, DynamicsProcessing>()
+    private val fxUnsupported = mutableSetOf<String>()
+    private var globalAttachError: String? = null
+
+    private val sessionReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val sessionId = intent.getIntExtra(
+                AudioEffect.EXTRA_AUDIO_SESSION,
+                AudioEffect.ERROR,
+            )
+            if (sessionId == AudioEffect.ERROR || sessionId == 0) return
+            when (intent.action) {
+                AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION -> {
+                    Log.i(TAG, "audio session opened: $sessionId")
+                    if (activeMac != null) attachSession(sessionId)
+                }
+                AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION -> {
+                    Log.i(TAG, "audio session closed: $sessionId")
+                    releaseSession(sessionId)
+                }
+            }
+        }
+    }
+
+    /** Nạp cài đặt đã lưu của thiết bị để giao diện hiện đúng. */
+    @Synchronized
+    fun loadState(context: Context, mac: String): GenericEqState {
+        ensureContext(context)
+        val saved = readSaved(mac)
+        val bands = uiBands()
+        val levels = normalizeLevels(saved.levelsMb, bands)
+        val next = saved.copy(bands = bands, levelsMb = levels)
+        val flow = flowFor(mac)
+        if (flow.value.mac != mac || activeMac == null) {
+            flow.value = next.copy(
+                attached = hasAttachedEffects() && activeMac == mac,
+                attachNote = attachNoteFor(next),
+            )
+        }
+        return flow.value.takeIf { it.mac == mac } ?: next
+    }
+
+    /**
+     * Thiết bị hãng khác vừa kết nối: khôi phục EQ đã lưu của riêng
+     * máy này và gắn vào luồng nhạc nếu công tắc đang bật.
+     */
+    @Synchronized
+    fun onDeviceConnected(context: Context, mac: String) {
+        ensureContext(context)
+        connectedKeys += mac
+        activeMac = chooseActiveKey()
+        val saved = readSaved(mac)
+        val active = activeMac?.let { readSaved(it) } ?: saved
+        if (needsEffects(active)) {
+            attachGlobal()
+        }
+        applyToAll(active)
+        publish(saved)
+        if (active.mac != saved.mac) publish(active)
+        Log.i(
+            TAG,
+            "EQ restored for device: enabled=${saved.enabled} " +
+                "preset=${saved.presetId} attached=${hasAttachedEffects()}",
+        )
+    }
+
+    /**
+     * Thiết bị ngắt: nếu nó đang giữ luồng hiệu ứng thì tắt ngay;
+     * còn thiết bị khác đang kết nối thì chuyển hiệu ứng sang thiết
+     * bị đó theo cài đặt riêng của nó, không để rò sang loa máy.
+     */
+    @Synchronized
+    fun onDeviceDisconnected(mac: String) {
+        connectedKeys -= mac
+        val wasActive = activeMac == mac
+        if (wasActive) {
+            activeMac = chooseActiveKey()
+            disableAllEffects()
+            val next = activeMac?.let { readSaved(it) }
+            if (next != null) {
+                if (needsEffects(next)) attachGlobal()
+                applyToAll(next)
+                publish(next)
+            }
+        }
+        val flow = flowFor(mac)
+        if (flow.value.mac == mac) {
+            flow.value = flow.value.copy(attached = false)
+        }
+        Log.i(TAG, "EQ detached on disconnect")
+        com.vmtt.podsfake.utils.PodsDiagnostics.log("EQ", "EQ/filter detached on disconnect")
+    }
+
+    @Synchronized
+    fun setEnabled(
+        context: Context,
+        mac: String,
+        enabled: Boolean,
+        deviceConnected: Boolean,
+    ) {
+        ensureContext(context)
+        val current = readSaved(mac).copy(enabled = enabled)
+        save(current)
+        // Chỉ gắn vào luồng nhạc khi chính thiết bị này đang kết nối,
+        // tránh EQ của loa áp lên AirPods/loa điện thoại.
+        if (deviceConnected) {
+            connectedKeys += mac
+            activeMac = chooseActiveKey()
+            if (enabled && activeMac == mac) attachGlobal()
+        }
+        applyActiveOr(current)
+        publish(current)
+    }
+
+    @Synchronized
+    fun setPreset(context: Context, mac: String, presetId: String) {
+        ensureContext(context)
+        val preset = GENERIC_EQ_PRESETS.firstOrNull { it.id == presetId }
+            ?: return
+        val bands = uiBands()
+        val levels = bands.map { band ->
+            (presetGainDb(preset, band.centerFreqHz) * 100).roundToInt()
+                .coerceIn(band.minLevelMb, band.maxLevelMb)
+        }
+        val current = readSaved(mac).copy(
+            presetId = preset.id,
+            levelsMb = levels,
+        )
+        save(current)
+        if (current.enabled && activeMac == mac) {
+            attachGlobal()
+        }
+        applyActiveOr(current)
+        publish(current)
+    }
+
+    @Synchronized
+    fun setBandLevel(context: Context, mac: String, index: Int, levelMb: Int) {
+        ensureContext(context)
+        val bands = uiBands()
+        val band = bands.getOrNull(index) ?: return
+        val levels = normalizeLevels(readSaved(mac).levelsMb, bands)
+            .toMutableList()
+        levels[index] = levelMb.coerceIn(band.minLevelMb, band.maxLevelMb)
+        val current = readSaved(mac).copy(
+            presetId = GENERIC_EQ_PRESET_CUSTOM,
+            levelsMb = levels,
+        )
+        save(current)
+        if (current.enabled && activeMac == mac) {
+            attachGlobal()
+        }
+        applyActiveOr(current)
+        publish(current)
+    }
+
+    /**
+     * Bật/tắt và chỉnh mức một hiệu ứng lọc âm. [effect] là
+     * "bass", "virtualizer", "loudness", "dynamics" hoặc "reverb";
+     * [level] 0..100. Lưu riêng theo thiết bị như EQ.
+     */
+    @Synchronized
+    fun setFx(
+        context: Context,
+        mac: String,
+        effect: String,
+        enabled: Boolean,
+        level: Int,
+        deviceConnected: Boolean,
+    ) {
+        ensureContext(context)
+        val clamped = level.coerceIn(0, 100)
+        val current = when (effect) {
+            "bass" -> readSaved(mac).copy(
+                fxBassEnabled = enabled, fxBassLevel = clamped,
+            )
+            "virtualizer" -> readSaved(mac).copy(
+                fxVirtualizerEnabled = enabled,
+                fxVirtualizerLevel = clamped,
+            )
+            "loudness" -> readSaved(mac).copy(
+                fxLoudnessEnabled = enabled, fxLoudnessLevel = clamped,
+            )
+            "dynamics" -> readSaved(mac).copy(
+                fxDynamicsEnabled = enabled, fxDynamicsLevel = clamped,
+            )
+            "reverb" -> readSaved(mac).copy(
+                fxReverbEnabled = enabled, fxReverbLevel = clamped,
+            )
+            else -> return
+        }
+        save(current)
+        if (deviceConnected) {
+            connectedKeys += mac
+            activeMac = chooseActiveKey()
+            if (activeMac == mac) attachGlobal()
+        }
+        applyActiveOr(current)
+        publish(current)
+    }
+
+    // -----------------------------------------------------------------
+    // Gắn bộ EQ vào luồng nhạc
+    // -----------------------------------------------------------------
+
+    private fun ensureContext(context: Context) {
+        if (appContext == null) {
+            appContext = context.applicationContext
+        }
+        if (!receiverRegistered) {
+            val filter = IntentFilter().apply {
+                addAction(AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION)
+                addAction(AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION)
+            }
+            receiverRegistered = runCatching {
+                appContext!!.registerReceiver(
+                    sessionReceiver,
+                    filter,
+                    Context.RECEIVER_EXPORTED,
+                )
+                true
+            }.getOrDefault(false)
+        }
+    }
+
+    private fun attachGlobal() {
+        if (!equalizers.containsKey(0)) {
+            runCatching { Equalizer(0, 0) }
+                .onSuccess { eq ->
+                    equalizers[0] = eq
+                    Log.i(
+                        TAG,
+                        "global Equalizer attached, bands=${eq.numberOfBands}",
+                    )
+                }
+                .onFailure {
+                    globalAttachError = it.message
+                    Log.w(TAG, "global Equalizer unavailable", it)
+                }
+        }
+        // Lọc âm AirPods không cần EQ 10 dải: vẫn thử gắn năm hiệu
+        // ứng ngay cả khi Equalizer toàn cục bị máy chặn.
+        attachFx(0)
+        if (hasAttachedEffects()) globalAttachError = null
+    }
+
+    private fun attachSession(sessionId: Int) {
+        if (!equalizers.containsKey(sessionId)) {
+            runCatching { Equalizer(0, sessionId) }
+                .onSuccess { equalizers[sessionId] = it }
+                .onFailure { Log.w(TAG, "session Equalizer failed", it) }
+        }
+        attachFx(sessionId)
+        val mac = activeMac ?: return
+        applyToAll(readSaved(mac))
+        publish(readSaved(mac))
+    }
+
+    private fun releaseSession(sessionId: Int) {
+        equalizers.remove(sessionId)?.let { eq ->
+            runCatching { eq.enabled = false }
+            runCatching { eq.release() }
+        }
+        listOf(
+            bassBoosts.remove(sessionId),
+            virtualizers.remove(sessionId),
+            loudnessEnhancers.remove(sessionId),
+            reverbs.remove(sessionId),
+            dynamicsProcessors.remove(sessionId),
+        ).forEach { fx ->
+            fx?.let {
+                runCatching { it.enabled = false }
+                runCatching { it.release() }
+            }
+        }
+    }
+
+    /**
+     * Tạo các hiệu ứng lọc âm cho một phiên âm thanh. Hiệu ứng nào
+     * máy không hỗ trợ thì ghi nhận để giao diện báo rõ, không
+     * giả vờ đang chạy. Lọc âm chỉ xử lý tín hiệu sẵn có: không
+     * tạo chi tiết mới, không nâng codec/bitrate Bluetooth.
+     */
+    private fun attachFx(sessionId: Int) {
+        if (!bassBoosts.containsKey(sessionId)) {
+            runCatching { BassBoost(0, sessionId) }
+                .onSuccess { bassBoosts[sessionId] = it; fxUnsupported -= "bass" }
+                .onFailure { fxUnsupported += "bass" }
+        }
+        if (!virtualizers.containsKey(sessionId)) {
+            runCatching { Virtualizer(0, sessionId) }
+                .onSuccess { virtualizers[sessionId] = it; fxUnsupported -= "virtualizer" }
+                .onFailure { fxUnsupported += "virtualizer" }
+        }
+        if (!loudnessEnhancers.containsKey(sessionId)) {
+            runCatching { LoudnessEnhancer(sessionId) }
+                .onSuccess { loudnessEnhancers[sessionId] = it; fxUnsupported -= "loudness" }
+                .onFailure { fxUnsupported += "loudness" }
+        }
+        if (!reverbs.containsKey(sessionId)) {
+            runCatching { PresetReverb(0, sessionId) }
+                .onSuccess { reverbs[sessionId] = it; fxUnsupported -= "reverb" }
+                .onFailure { fxUnsupported += "reverb" }
+        }
+        if (!dynamicsProcessors.containsKey(sessionId)) {
+            runCatching { createDynamics(sessionId) }
+                .onSuccess { dynamicsProcessors[sessionId] = it; fxUnsupported -= "dynamics" }
+                .onFailure { fxUnsupported += "dynamics" }
+        }
+    }
+
+    /**
+     * Bộ nén dải động: limiter kiềm đỉnh. Một số máy/ColorOS từ
+     * chối cấu hình đầu tiên trên phiên toàn cục (session 0) nên
+     * thử lần lượt biến thể thời gian, nén đa dải (MBC) và 1 kênh
+     * trước khi kết luận không hỗ trợ; lý do thật được ghi Nhật ký.
+     */
+    private fun createDynamics(sessionId: Int): DynamicsProcessing {
+        val configs = listOf(
+            DynamicsProcessing.Config.Builder(
+                DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION,
+                2, false, 0, false, 0, false, 0, true,
+            ).build(),
+            DynamicsProcessing.Config.Builder(
+                DynamicsProcessing.VARIANT_FAVOR_TIME_RESOLUTION,
+                2, false, 0, false, 0, false, 0, true,
+            ).build(),
+            DynamicsProcessing.Config.Builder(
+                DynamicsProcessing.VARIANT_FAVOR_TIME_RESOLUTION,
+                2, false, 0, true, 1, false, 0, true,
+            ).build(),
+            DynamicsProcessing.Config.Builder(
+                DynamicsProcessing.VARIANT_FAVOR_TIME_RESOLUTION,
+                1, false, 0, false, 0, false, 0, true,
+            ).build(),
+        )
+        var last: Throwable? = null
+        for ((index, config) in configs.withIndex()) {
+            try {
+                return DynamicsProcessing(0, sessionId, config).also {
+                    Log.i(TAG, "DynamicsProcessing attached session=$sessionId config=$index")
+                }
+            } catch (t: Throwable) {
+                last = t
+                Log.w(TAG, "DynamicsProcessing config=$index session=$sessionId failed: ${t.message}")
+            }
+        }
+        com.vmtt.podsfake.utils.PodsDiagnostics.error(
+            "EQ", "DynamicsProcessing unsupported session=$sessionId", last,
+        )
+        throw last ?: IllegalStateException("DynamicsProcessing unavailable")
+    }
+
+    private fun applyFx(settings: GenericEqState) {
+        val active = activeMac == settings.mac
+        bassBoosts.values.forEach { fx ->
+            runCatching {
+                if (fx.strengthSupported) {
+                    fx.setStrength(
+                        (settings.fxBassLevel * 10).toShort(),
+                    )
+                }
+                fx.enabled = active && settings.fxBassEnabled
+            }.onFailure { fxUnsupported += "bass" }
+        }
+        virtualizers.values.forEach { fx ->
+            runCatching {
+                if (fx.strengthSupported) {
+                    fx.setStrength(
+                        (settings.fxVirtualizerLevel * 10).toShort(),
+                    )
+                }
+                fx.enabled = active && settings.fxVirtualizerEnabled
+            }.onFailure { fxUnsupported += "virtualizer" }
+        }
+        loudnessEnhancers.values.forEach { fx ->
+            runCatching {
+                // Mức 0..100 -> tăng độ lớn 0..10 dB.
+                fx.setTargetGain(settings.fxLoudnessLevel * 10)
+                fx.enabled = active && settings.fxLoudnessEnabled
+            }.onFailure { fxUnsupported += "loudness" }
+        }
+        reverbs.values.forEach { fx ->
+            runCatching {
+                fx.preset = when {
+                    settings.fxReverbLevel < 34 ->
+                        PresetReverb.PRESET_SMALLROOM
+                    settings.fxReverbLevel < 67 ->
+                        PresetReverb.PRESET_MEDIUMROOM
+                    else -> PresetReverb.PRESET_LARGEROOM
+                }
+                fx.enabled = active && settings.fxReverbEnabled
+            }.onFailure { fxUnsupported += "reverb" }
+        }
+        dynamicsProcessors.values.forEach { fx ->
+            runCatching {
+                val level = settings.fxDynamicsLevel
+                // Mức càng cao ngưỡng càng thấp, nén càng mạnh.
+                val limiter = DynamicsProcessing.Limiter(
+                    true,
+                    settings.fxDynamicsEnabled,
+                    0,
+                    5f,
+                    60f,
+                    2f + level / 12.5f,
+                    -3f - level / 10f,
+                    0f,
+                )
+                fx.setLimiterAllChannelsTo(limiter)
+                fx.enabled = active && settings.fxDynamicsEnabled
+                fxUnsupported -= "dynamics"
+            }.onFailure {
+                if (dynamicsProcessors.isEmpty()) fxUnsupported += "dynamics"
+                Log.w(TAG, "apply DynamicsProcessing failed: ${it.message}")
+            }
+        }
+    }
+
+    private fun applyToAll(settings: GenericEqState) {
+        val levels = normalizeLevels(settings.levelsMb, uiBands())
+        equalizers.values.forEach { eq ->
+            runCatching {
+                // Ánh xạ 10 dải giao diện xuống số dải phần cứng
+                // thật của máy bằng nội suy log tần số: mỗi dải hệ
+                // thống nhận mức nội suy tại tần số trung tâm của nó.
+                val range = runCatching { eq.bandLevelRange }.getOrNull()
+                val min = range?.getOrNull(0)?.toInt() ?: -1500
+                val max = range?.getOrNull(1)?.toInt() ?: 1500
+                val count = eq.numberOfBands.toInt()
+                for (i in 0 until count) {
+                    val freqHz = runCatching {
+                        eq.getCenterFreq(i.toShort()) / 1000
+                    }.getOrDefault(0)
+                    val level = if (freqHz > 0) {
+                        interpolateMb(freqHz, GENERIC_EQ_UI_FREQS_HZ, levels)
+                    } else {
+                        levels.getOrElse(i) { 0 }
+                    }.coerceIn(min, max)
+                    eq.setBandLevel(i.toShort(), level.toShort())
+                }
+                eq.enabled = settings.enabled &&
+                    !settings.mac.startsWith("airpods:") &&
+                    activeMac == settings.mac
+            }.onFailure {
+                Log.w(TAG, "apply EQ failed", it)
+                com.vmtt.podsfake.utils.PodsDiagnostics.error("EQ", "Apply EQ/filter failed", it)
+            }
+        }
+        applyFx(settings)
+    }
+
+    private fun publish(settings: GenericEqState) {
+        val bands = uiBands()
+        flowFor(settings.mac).value = settings.copy(
+            bands = bands,
+            levelsMb = normalizeLevels(settings.levelsMb, bands),
+            attached = hasAttachedEffects() && activeMac == settings.mac,
+            attachNote = attachNoteFor(settings),
+            fxUnsupported = fxUnsupported.toSet(),
+        )
+    }
+
+    private fun flowFor(mac: String): MutableStateFlow<GenericEqState> =
+        if (mac.startsWith("airpods:")) _airPodsState else _state
+
+    private fun needsEffects(settings: GenericEqState): Boolean =
+        (settings.enabled && !settings.mac.startsWith("airpods:")) ||
+            settings.fxBassEnabled ||
+            settings.fxVirtualizerEnabled || settings.fxLoudnessEnabled ||
+            settings.fxDynamicsEnabled || settings.fxReverbEnabled
+
+    private fun hasAttachedEffects(): Boolean =
+        equalizers.isNotEmpty() || bassBoosts.isNotEmpty() ||
+            virtualizers.isNotEmpty() || loudnessEnhancers.isNotEmpty() ||
+            reverbs.isNotEmpty() || dynamicsProcessors.isNotEmpty()
+
+    /**
+     * AirPods đang kết nối thì giữ quyền giữ luồng hiệu ứng như ưu
+     * tiên giao diện hiện tại; không có AirPods mới tới thiết bị
+     * hãng khác kết nối gần nhất còn đang kết nối.
+     */
+    private fun chooseActiveKey(): String? =
+        connectedKeys.lastOrNull { it.startsWith("airpods:") }
+            ?: connectedKeys.lastOrNull()
+
+    private fun applyActiveOr(current: GenericEqState) {
+        val active = activeMac
+        if (active == null || active == current.mac) {
+            applyToAll(current)
+        } else {
+            applyToAll(readSaved(active))
+        }
+    }
+
+    private fun disableAllEffects() {
+        equalizers.values.forEach { eq ->
+            runCatching { eq.enabled = false }
+        }
+        listOf(
+            bassBoosts.values, virtualizers.values,
+            loudnessEnhancers.values, reverbs.values,
+            dynamicsProcessors.values,
+        ).flatten().forEach { fx ->
+            runCatching { fx.enabled = false }
+        }
+    }
+
+    private fun attachNoteFor(settings: GenericEqState): String? = when {
+        !needsEffects(settings) -> null
+        hasAttachedEffects() -> null
+        else -> tr(R.string.ui_b23c40b7ba) +
+            (globalAttachError?.let { " ($it)" } ?: "") +
+            tr(R.string.ui_cfc790bc67)
+    }
+
+    /**
+     * 10 dải giao diện chỉnh (31 Hz tới 16 kHz). Khoảng mức lấy từ
+     * bộ EQ hệ thống khi đã gắn được, chưa gắn thì dùng ±15 dB
+     * chuẩn để giao diện vẫn chỉnh và lưu được.
+     */
+    private fun uiBands(): List<GenericEqBand> {
+        val eq = equalizers.values.firstOrNull()
+        val range = eq?.let { runCatching { it.bandLevelRange }.getOrNull() }
+        val min = range?.getOrNull(0)?.toInt() ?: -1500
+        val max = range?.getOrNull(1)?.toInt() ?: 1500
+        return GENERIC_EQ_UI_FREQS_HZ.mapIndexed { i, freq ->
+            GenericEqBand(i, freq, min, max)
+        }
+    }
+
+    /**
+     * Chuẩn hoá mức đã lưu về đúng 10 dải giao diện. Mức của bản
+     * 5 dải cũ (60/230/910/3600/14000 Hz) được nội suy sang 10 dải
+     * để đường cong nghe gần như cũ; số dải lạ khác nội suy theo
+     * vị trí log giữa 31 Hz và 16 kHz.
+     */
+    private fun normalizeLevels(
+        levels: List<Int>,
+        bands: List<GenericEqBand>,
+    ): List<Int> {
+        if (levels.isEmpty()) return bands.map { 0 }
+        val sourceFreqs = when {
+            levels.size == bands.size ->
+                return bands.mapIndexed { i, band ->
+                    levels[i].coerceIn(band.minLevelMb, band.maxLevelMb)
+                }
+            levels.size == LEGACY_EQ_FREQS_HZ.size -> LEGACY_EQ_FREQS_HZ
+            else -> List(levels.size) { i ->
+                val t = if (levels.size == 1) {
+                    0.5
+                } else {
+                    i.toDouble() / (levels.size - 1)
+                }
+                kotlin.math.exp(
+                    ln(31.0) + (ln(16000.0) - ln(31.0)) * t,
+                ).roundToInt()
+            }
+        }
+        return bands.map { band ->
+            interpolateMb(band.centerFreqHz, sourceFreqs, levels)
+                .coerceIn(band.minLevelMb, band.maxLevelMb)
+        }
+    }
+
+    /** Nội suy mức millibel tại [freqHz] theo thang log tần số. */
+    private fun interpolateMb(
+        freqHz: Int,
+        sourceFreqs: List<Int>,
+        levelsMb: List<Int>,
+    ): Int {
+        if (sourceFreqs.isEmpty() || levelsMb.isEmpty()) return 0
+        if (freqHz <= sourceFreqs.first()) return levelsMb.first()
+        if (freqHz >= sourceFreqs.last()) {
+            return levelsMb.getOrElse(sourceFreqs.lastIndex) { levelsMb.last() }
+        }
+        for (i in 0 until sourceFreqs.size - 1) {
+            val f1 = sourceFreqs[i]
+            val f2 = sourceFreqs[i + 1]
+            if (freqHz in f1..f2) {
+                val g1 = levelsMb.getOrElse(i) { 0 }
+                val g2 = levelsMb.getOrElse(i + 1) { g1 }
+                val t = (ln(freqHz.toDouble()) - ln(f1.toDouble())) /
+                    (ln(f2.toDouble()) - ln(f1.toDouble()))
+                return (g1 + (g2 - g1) * t).roundToInt()
+            }
+        }
+        return 0
+    }
+
+    private fun presetGainDb(preset: GenericEqPreset, freqHz: Int): Float {
+        val anchors = preset.anchors
+        if (freqHz <= anchors.first().first) return anchors.first().second
+        if (freqHz >= anchors.last().first) return anchors.last().second
+        for (i in 0 until anchors.size - 1) {
+            val (f1, g1) = anchors[i]
+            val (f2, g2) = anchors[i + 1]
+            if (freqHz in f1..f2) {
+                val t = (ln(freqHz.toDouble()) - ln(f1.toDouble())) /
+                    (ln(f2.toDouble()) - ln(f1.toDouble()))
+                return (g1 + (g2 - g1) * t).toFloat()
+            }
+        }
+        return 0f
+    }
+
+    // -----------------------------------------------------------------
+    // Lưu riêng theo từng thiết bị
+    // -----------------------------------------------------------------
+
+    private fun readSaved(mac: String): GenericEqState {
+        val prefs = appContext?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val enabled = prefs?.getBoolean("$mac.enabled", false) ?: false
+        val presetId = prefs?.getString("$mac.preset", "balanced") ?: "balanced"
+        val levels = prefs?.getString("$mac.levels", null)
+            ?.split(",")
+            ?.mapNotNull { it.trim().toIntOrNull() }
+            ?: emptyList()
+        // Bản cũ lưu 5 mức: preset tính lại đúng 10 dải theo
+        // preset, Tuỳ chỉnh nội suy từ 5 mức cũ sang 10 dải.
+        val migrated = if (
+            levels.isNotEmpty() && levels.size != GENERIC_EQ_UI_FREQS_HZ.size
+        ) {
+            val preset = GENERIC_EQ_PRESETS.firstOrNull { it.id == presetId }
+            if (preset != null) {
+                uiBands().map { band ->
+                    (presetGainDb(preset, band.centerFreqHz) * 100)
+                        .roundToInt()
+                        .coerceIn(band.minLevelMb, band.maxLevelMb)
+                }
+            } else {
+                normalizeLevels(levels, uiBands())
+            }
+        } else {
+            levels
+        }
+        return GenericEqState(
+            mac = mac,
+            enabled = enabled,
+            presetId = presetId,
+            levelsMb = migrated,
+            fxBassEnabled = prefs?.getBoolean("$mac.fx.bass.on", false)
+                ?: false,
+            fxBassLevel = prefs?.getInt("$mac.fx.bass.level", 40) ?: 40,
+            fxVirtualizerEnabled = prefs?.getBoolean(
+                "$mac.fx.virtualizer.on", false,
+            ) ?: false,
+            fxVirtualizerLevel = prefs?.getInt(
+                "$mac.fx.virtualizer.level", 40,
+            ) ?: 40,
+            fxLoudnessEnabled = prefs?.getBoolean(
+                "$mac.fx.loudness.on", false,
+            ) ?: false,
+            fxLoudnessLevel = prefs?.getInt(
+                "$mac.fx.loudness.level", 30,
+            ) ?: 30,
+            fxDynamicsEnabled = prefs?.getBoolean(
+                "$mac.fx.dynamics.on", false,
+            ) ?: false,
+            fxDynamicsLevel = prefs?.getInt(
+                "$mac.fx.dynamics.level", 40,
+            ) ?: 40,
+            fxReverbEnabled = prefs?.getBoolean(
+                "$mac.fx.reverb.on", false,
+            ) ?: false,
+            fxReverbLevel = prefs?.getInt("$mac.fx.reverb.level", 20)
+                ?: 20,
+        )
+    }
+
+    private fun save(settings: GenericEqState) {
+        appContext?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            ?.edit()
+            ?.putBoolean("${settings.mac}.enabled", settings.enabled)
+            ?.putString("${settings.mac}.preset", settings.presetId)
+            ?.putString(
+                "${settings.mac}.levels",
+                settings.levelsMb.joinToString(","),
+            )
+            ?.putBoolean("${settings.mac}.fx.bass.on", settings.fxBassEnabled)
+            ?.putInt("${settings.mac}.fx.bass.level", settings.fxBassLevel)
+            ?.putBoolean(
+                "${settings.mac}.fx.virtualizer.on",
+                settings.fxVirtualizerEnabled,
+            )
+            ?.putInt(
+                "${settings.mac}.fx.virtualizer.level",
+                settings.fxVirtualizerLevel,
+            )
+            ?.putBoolean(
+                "${settings.mac}.fx.loudness.on",
+                settings.fxLoudnessEnabled,
+            )
+            ?.putInt(
+                "${settings.mac}.fx.loudness.level",
+                settings.fxLoudnessLevel,
+            )
+            ?.putBoolean(
+                "${settings.mac}.fx.dynamics.on",
+                settings.fxDynamicsEnabled,
+            )
+            ?.putInt(
+                "${settings.mac}.fx.dynamics.level",
+                settings.fxDynamicsLevel,
+            )
+            ?.putBoolean(
+                "${settings.mac}.fx.reverb.on",
+                settings.fxReverbEnabled,
+            )
+            ?.putInt(
+                "${settings.mac}.fx.reverb.level",
+                settings.fxReverbLevel,
+            )
+            ?.apply()
+    }
+}
