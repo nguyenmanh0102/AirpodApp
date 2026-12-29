@@ -765,6 +765,7 @@
     <string name="audio_filter_loudness_sub">Lyftir hljóðlátum hlutum svo hljóðstyrkurinn er jafn</string>
     <string name="audio_filter_dynamics">Dynamic þjöppun</string>
     <string name="audio_filter_dynamics_sub">Tamar skyndilega háværa tinda</string>
+    <string name="audio_filter_dynamics_fallback_sub">Fallback mode running for testing (device rejected the original effect)</string>
     <string name="audio_filter_reverb">Létt enduróm</string>
     <string name="audio_filter_reverb_sub">Bætir litlu herbergi tilfinningu</string>
     <string name="audio_filter_note">Sía getur ekki búið til smáatriði sem eru ekki í upprunanum eða hækkað Bluetooth merkjamál/bitahraða. Of mikil vinnsla veldur röskun, svo haltu magni í meðallagi.</string>

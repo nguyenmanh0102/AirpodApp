@@ -765,6 +765,7 @@
     <string name="audio_filter_loudness_sub">నిశ్శబ్ద భాగాలను ఎత్తండి, తద్వారా వాల్యూమ్ సమానంగా ఉంటుంది</string>
     <string name="audio_filter_dynamics">డైనమిక్ కంప్రెషన్</string>
     <string name="audio_filter_dynamics_sub">ఆకస్మిక బిగ్గరగా ఉన్న శిఖరాలను మచ్చిక చేసుకుంటుంది</string>
+    <string name="audio_filter_dynamics_fallback_sub">Fallback mode running for testing (device rejected the original effect)</string>
     <string name="audio_filter_reverb">లైట్ రెవెర్బ్</string>
     <string name="audio_filter_reverb_sub">చిన్న గది అనుభూతిని జోడిస్తుంది</string>
     <string name="audio_filter_note">ఫిల్టర్ సోర్స్‌లో లేని వివరాలను సృష్టించదు లేదా బ్లూటూత్ కోడెక్/బిట్‌రేట్‌ను పెంచదు. చాలా ఎక్కువ ప్రాసెసింగ్ వక్రీకరణకు కారణమవుతుంది, కాబట్టి స్థాయిలను మితంగా ఉంచండి.</string>

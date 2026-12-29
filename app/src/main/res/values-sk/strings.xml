@@ -765,6 +765,7 @@
     <string name="audio_filter_loudness_sub">Zdvíha tiché časti, takže hlasitosť je rovnomerná</string>
     <string name="audio_filter_dynamics">Dynamická kompresia</string>
     <string name="audio_filter_dynamics_sub">Skrotí náhle hlasné vrcholy</string>
+    <string name="audio_filter_dynamics_fallback_sub">Fallback mode running for testing (device rejected the original effect)</string>
     <string name="audio_filter_reverb">Svetelný reverb</string>
     <string name="audio_filter_reverb_sub">Dodáva pocit malej miestnosti</string>
     <string name="audio_filter_note">Filter nemôže vytvoriť detaily, ktoré nie sú v zdroji, ani zvýšiť kodek/bitovú rýchlosť Bluetooth. Príliš veľa spracovania spôsobuje skreslenie, preto udržujte úrovne mierne.</string>

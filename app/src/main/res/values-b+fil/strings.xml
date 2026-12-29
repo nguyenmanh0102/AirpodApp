@@ -765,6 +765,7 @@
     <string name="audio_filter_loudness_sub">Inaangat ang mga tahimik na bahagi upang maging pantay ang volume</string>
     <string name="audio_filter_dynamics">Dynamic na compression</string>
     <string name="audio_filter_dynamics_sub">Tames biglaang malakas na peak</string>
+    <string name="audio_filter_dynamics_fallback_sub">Fallback mode running for testing (device rejected the original effect)</string>
     <string name="audio_filter_reverb">Banayad na reverb</string>
     <string name="audio_filter_reverb_sub">Nagdaragdag ng isang maliit na pakiramdam ng silid</string>
     <string name="audio_filter_note">Ang isang filter ay hindi makakalikha ng detalyeng wala sa pinagmulan o maaaring itaas ang Bluetooth codec/bitrate. Ang sobrang pagpoproseso ay nagdudulot ng pagbaluktot, kaya panatilihing katamtaman ang mga antas.</string>

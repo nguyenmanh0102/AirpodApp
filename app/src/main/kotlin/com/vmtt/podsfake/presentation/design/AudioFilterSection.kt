@@ -93,7 +93,11 @@ fun AudioFilterSection(
     )
     AudioFilterRow(
         titleRes = R.string.audio_filter_dynamics,
-        subtitleRes = R.string.audio_filter_dynamics_sub,
+        subtitleRes = if (eq.fxDynamicsFallbackActive) {
+            R.string.audio_filter_dynamics_fallback_sub
+        } else {
+            R.string.audio_filter_dynamics_sub
+        },
         enabled = eq.fxDynamicsEnabled,
         level = eq.fxDynamicsLevel,
         unsupported = "dynamics" in eq.fxUnsupported,

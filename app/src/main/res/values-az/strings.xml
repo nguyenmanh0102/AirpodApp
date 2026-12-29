@@ -765,6 +765,7 @@
     <string name="audio_filter_loudness_sub">Səssiz hissələri qaldırır ki, həcm bərabər hiss olunur</string>
     <string name="audio_filter_dynamics">Dinamik sıxılma</string>
     <string name="audio_filter_dynamics_sub">Qəfil yüksək zirvələri ram edir</string>
+    <string name="audio_filter_dynamics_fallback_sub">Fallback mode running for testing (device rejected the original effect)</string>
     <string name="audio_filter_reverb">Yüngül əks-səda</string>
     <string name="audio_filter_reverb_sub">Kiçik bir otaq hissi əlavə edir</string>
     <string name="audio_filter_note">Filtr mənbədə olmayan təfərrüat yarada və ya Bluetooth kodek/bit sürətini yüksəldə bilməz. Həddindən artıq emal təhrifə səbəb olur, buna görə də səviyyələri orta səviyyədə saxlayın.</string>

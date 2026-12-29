@@ -765,6 +765,7 @@
     <string name="audio_filter_loudness_sub">വോളിയം തുല്യമായി അനുഭവപ്പെടുന്നതിനാൽ നിശ്ശബ്ദമായ ഭാഗങ്ങൾ ഉയർത്തുന്നു</string>
     <string name="audio_filter_dynamics">ഡൈനാമിക് കംപ്രഷൻ</string>
     <string name="audio_filter_dynamics_sub">പെട്ടെന്നുള്ള ഉച്ചത്തിലുള്ള കൊടുമുടികളെ മെരുക്കുന്നു</string>
+    <string name="audio_filter_dynamics_fallback_sub">Fallback mode running for testing (device rejected the original effect)</string>
     <string name="audio_filter_reverb">ലൈറ്റ് റിവേർബ്</string>
     <string name="audio_filter_reverb_sub">ഒരു ചെറിയ റൂം ഫീൽ നൽകുന്നു</string>
     <string name="audio_filter_note">ഒരു ഫിൽട്ടറിന് ഉറവിടത്തിൽ ഇല്ലാത്ത വിശദാംശങ്ങൾ സൃഷ്ടിക്കാനോ ബ്ലൂടൂത്ത് കോഡെക്/ബിറ്റ്റേറ്റ് ഉയർത്താനോ കഴിയില്ല. വളരെയധികം പ്രോസസ്സിംഗ് വികലത്തിന് കാരണമാകുന്നു, അതിനാൽ ലെവലുകൾ മിതമായി നിലനിർത്തുക.</string>

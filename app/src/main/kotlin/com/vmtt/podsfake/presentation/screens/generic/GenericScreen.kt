@@ -41,8 +41,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -648,13 +646,10 @@ private fun GenericEqCard(
             onDismiss = { showEqSheet = false },
             title = "EQ",
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 18.dp)
-                    .padding(bottom = 28.dp),
-            ) {
+            // PodsOptionSheet đã cuộn toàn bộ nội dung popup. Không
+            // lồng thêm verticalScroll ở đây: cột con sẽ bị đo với
+            // chiều cao tối đa vô hạn và Compose sập ngay khi mở EQ.
+            Column(modifier = Modifier.fillMaxWidth()) {
                 EqPresetPicker(
                     selectedPresetId = eq.presetId,
                     onSelect = { viewModel.setEqPreset(it) },

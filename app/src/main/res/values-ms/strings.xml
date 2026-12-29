@@ -765,6 +765,7 @@
     <string name="audio_filter_loudness_sub">Mengangkat bahagian senyap supaya kelantangan terasa sekata</string>
     <string name="audio_filter_dynamics">Mampatan dinamik</string>
     <string name="audio_filter_dynamics_sub">Menjinakkan puncak kuat secara tiba-tiba</string>
+    <string name="audio_filter_dynamics_fallback_sub">Fallback mode running for testing (device rejected the original effect)</string>
     <string name="audio_filter_reverb">Reverb cahaya</string>
     <string name="audio_filter_reverb_sub">Menambahkan suasana bilik yang kecil</string>
     <string name="audio_filter_note">Penapis tidak boleh mencipta butiran yang tiada dalam sumber atau menaikkan codec/bitrate Bluetooth. Terlalu banyak pemprosesan menyebabkan herotan, jadi pastikan tahap sederhana.</string>

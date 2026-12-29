@@ -765,6 +765,7 @@
     <string name="audio_filter_loudness_sub">قطعات ساکت را بلند می کند تا حجم صدا یکنواخت شود</string>
     <string name="audio_filter_dynamics">فشرده سازی دینامیک</string>
     <string name="audio_filter_dynamics_sub">قله های ناگهانی با صدای بلند را رام می کند</string>
+    <string name="audio_filter_dynamics_fallback_sub">Fallback mode running for testing (device rejected the original effect)</string>
     <string name="audio_filter_reverb">طنین نور</string>
     <string name="audio_filter_reverb_sub">حس اتاق کوچک را اضافه می کند</string>
     <string name="audio_filter_note">یک فیلتر نمی تواند جزئیاتی را که در منبع نیست ایجاد کند یا کدک/بیت بلوتوث را افزایش دهد. پردازش بیش از حد باعث اعوجاج می شود، بنابراین سطوح را در حد متوسط ​​نگه دارید.</string>

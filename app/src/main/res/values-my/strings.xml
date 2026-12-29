@@ -765,6 +765,7 @@
     <string name="audio_filter_loudness_sub">တိတ်ဆိတ်သော အစိတ်အပိုင်းများကို မြှင့်တင်ပေးသောကြောင့် ထုထည်ကို ညီညာစွာ ခံစားရစေသည်။</string>
     <string name="audio_filter_dynamics">ဒိုင်းနမစ်ချုံ့</string>
     <string name="audio_filter_dynamics_sub">ရုတ်တရက် ကျယ်လောင်သော တောင်ထွတ်များကို ထိန်းကျောင်းသည်။</string>
+    <string name="audio_filter_dynamics_fallback_sub">Fallback mode running for testing (device rejected the original effect)</string>
     <string name="audio_filter_reverb">အလင်းပြောင်းပြန်</string>
     <string name="audio_filter_reverb_sub">အခန်းသေးသေးလေး ခံစားချက်ကို ထည့်ပေးတယ်။</string>
     <string name="audio_filter_note">စစ်ထုတ်မှုတစ်ခုသည် အရင်းအမြစ်တွင်မရှိသောအသေးစိတ်အချက်အလက်များကိုဖန်တီးနိုင်သည် သို့မဟုတ် Bluetooth codec/bitrate ကိုမြှင့်တင်၍မရပါ။ အလွန်အကျွံလုပ်ဆောင်ခြင်းသည် ပုံပျက်ခြင်းဖြစ်စေသည်၊ ထို့ကြောင့် အဆင့်များကို အလယ်အလတ်ထားပါ။</string>

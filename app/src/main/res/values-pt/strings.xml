@@ -765,6 +765,7 @@
     <string name="audio_filter_loudness_sub">Levanta as partes silenciosas para que o volume fique uniforme</string>
     <string name="audio_filter_dynamics">Compressão dinâmica</string>
     <string name="audio_filter_dynamics_sub">Controla picos altos repentinos</string>
+    <string name="audio_filter_dynamics_fallback_sub">Fallback mode running for testing (device rejected the original effect)</string>
     <string name="audio_filter_reverb">Reverberação de luz</string>
     <string name="audio_filter_reverb_sub">Adiciona uma sensação de sala pequena</string>
     <string name="audio_filter_note">Um filtro não pode criar detalhes que não estejam na origem ou aumentar o codec/taxa de bits do Bluetooth. Muito processamento causa distorção, portanto mantenha os níveis moderados.</string>

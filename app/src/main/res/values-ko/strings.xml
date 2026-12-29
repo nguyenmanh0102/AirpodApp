@@ -765,6 +765,7 @@
     <string name="audio_filter_loudness_sub">조용한 부품을 들어 올려 볼륨이 균일하게 느껴집니다.</string>
     <string name="audio_filter_dynamics">동적 압축</string>
     <string name="audio_filter_dynamics_sub">갑작스러운 시끄러운 피크를 길들이기</string>
+    <string name="audio_filter_dynamics_fallback_sub">Fallback mode running for testing (device rejected the original effect)</string>
     <string name="audio_filter_reverb">가벼운 리버브</string>
     <string name="audio_filter_reverb_sub">작은 방 느낌을 더해줍니다</string>
     <string name="audio_filter_note">필터는 소스에 없는 세부 정보를 생성하거나 Bluetooth 코덱/비트 전송률을 높일 수 없습니다. 처리가 너무 많으면 왜곡이 발생하므로 레벨을 적당하게 유지하십시오.</string>

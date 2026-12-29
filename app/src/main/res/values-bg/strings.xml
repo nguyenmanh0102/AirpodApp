@@ -765,6 +765,7 @@
     <string name="audio_filter_loudness_sub">Повдига тихите части, така че обемът да се усеща равномерно</string>
     <string name="audio_filter_dynamics">Динамична компресия</string>
     <string name="audio_filter_dynamics_sub">Укротява внезапните силни пикове</string>
+    <string name="audio_filter_dynamics_fallback_sub">Fallback mode running for testing (device rejected the original effect)</string>
     <string name="audio_filter_reverb">Лека реверберация</string>
     <string name="audio_filter_reverb_sub">Добавя усещане за малка стая</string>
     <string name="audio_filter_note">Филтърът не може да създава подробности, които не са в източника, или да повишава Bluetooth кодека/битрейта. Твърде много обработка причинява изкривяване, така че поддържайте нивата умерени.</string>

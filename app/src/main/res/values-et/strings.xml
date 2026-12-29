@@ -765,6 +765,7 @@
     <string name="audio_filter_loudness_sub">Tõstab vaiksed osad üles, nii et helitugevus tundub ühtlane</string>
     <string name="audio_filter_dynamics">Dünaamiline kokkusurumine</string>
     <string name="audio_filter_dynamics_sub">Taltsutab äkilisi valju piike</string>
+    <string name="audio_filter_dynamics_fallback_sub">Fallback mode running for testing (device rejected the original effect)</string>
     <string name="audio_filter_reverb">Kerge reverb</string>
     <string name="audio_filter_reverb_sub">Lisab väikese ruumi tunde</string>
     <string name="audio_filter_note">Filter ei saa luua detaile, mis pole allikas, ega tõsta Bluetoothi kodekit/bitikiirust. Liiga palju töötlemist põhjustab moonutusi, seega hoidke tasemed mõõdukad.</string>

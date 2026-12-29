@@ -765,6 +765,7 @@
     <string name="audio_filter_loudness_sub">提升安静的部分，使音量感觉均匀</string>
     <string name="audio_filter_dynamics">动态压缩</string>
     <string name="audio_filter_dynamics_sub">抑制突然出现的大声峰值</string>
+    <string name="audio_filter_dynamics_fallback_sub">Fallback mode running for testing (device rejected the original effect)</string>
     <string name="audio_filter_reverb">灯光混响</string>
     <string name="audio_filter_reverb_sub">增添了小房间的感觉</string>
     <string name="audio_filter_note">过滤器无法创建源中不存在的细节或提高蓝牙编解码器/比特率。过多的处理会导致失真，因此请保持适度的水平。</string>

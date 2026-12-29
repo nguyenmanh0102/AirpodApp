@@ -765,6 +765,7 @@
     <string name="audio_filter_loudness_sub">Aixeca les parts silencioses perquè el volum se senti uniforme</string>
     <string name="audio_filter_dynamics">Compressió dinàmica</string>
     <string name="audio_filter_dynamics_sub">Doma els pics sobtats i sobtats</string>
+    <string name="audio_filter_dynamics_fallback_sub">Fallback mode running for testing (device rejected the original effect)</string>
     <string name="audio_filter_reverb">Reverb lleuger</string>
     <string name="audio_filter_reverb_sub">Afegeix una sensació d\'habitació petita</string>
     <string name="audio_filter_note">Un filtre no pot crear detalls que no es troben a la font ni augmentar el còdec/taxa de bits de Bluetooth. Massa processament provoca distorsió, així que mantingueu els nivells moderats.</string>

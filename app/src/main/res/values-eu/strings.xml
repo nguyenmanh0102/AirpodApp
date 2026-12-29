@@ -765,6 +765,7 @@
     <string name="audio_filter_loudness_sub">Zati lasaiak altxatzen ditu, bolumena berdina izan dadin</string>
     <string name="audio_filter_dynamics">Konpresio dinamikoa</string>
     <string name="audio_filter_dynamics_sub">Bat-bateko gailur ozenak domatzen ditu</string>
+    <string name="audio_filter_dynamics_fallback_sub">Fallback mode running for testing (device rejected the original effect)</string>
     <string name="audio_filter_reverb">Erreberb arina</string>
     <string name="audio_filter_reverb_sub">Gela txiki bat gehitzen du</string>
     <string name="audio_filter_note">Iragazki batek ezin du sorburuan ez dagoen xehetasunik sortu edo Bluetooth kodeka/bit-tasa igo. Gehiegizko prozesatzeak distortsioa eragiten du, beraz, mantendu maila moderatua.</string>

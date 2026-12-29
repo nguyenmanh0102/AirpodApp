@@ -765,6 +765,7 @@
     <string name="audio_filter_loudness_sub">ಸ್ತಬ್ಧ ಭಾಗಗಳನ್ನು ಎತ್ತುತ್ತದೆ ಆದ್ದರಿಂದ ಪರಿಮಾಣವು ಸಮನಾಗಿರುತ್ತದೆ</string>
     <string name="audio_filter_dynamics">ಡೈನಾಮಿಕ್ ಕಂಪ್ರೆಷನ್</string>
     <string name="audio_filter_dynamics_sub">ಹಠಾತ್ ಜೋರಾಗಿ ಶಿಖರಗಳನ್ನು ಪಳಗಿಸುತ್ತದೆ</string>
+    <string name="audio_filter_dynamics_fallback_sub">Fallback mode running for testing (device rejected the original effect)</string>
     <string name="audio_filter_reverb">ಲೈಟ್ ರಿವರ್ಬ್</string>
     <string name="audio_filter_reverb_sub">ಸಣ್ಣ ಕೋಣೆಯ ಭಾವನೆಯನ್ನು ಸೇರಿಸುತ್ತದೆ</string>
     <string name="audio_filter_note">ಫಿಲ್ಟರ್ ಮೂಲದಲ್ಲಿಲ್ಲದ ವಿವರಗಳನ್ನು ರಚಿಸಲು ಅಥವಾ ಬ್ಲೂಟೂತ್ ಕೊಡೆಕ್/ಬಿಟ್ರೇಟ್ ಅನ್ನು ಹೆಚ್ಚಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ. ಹೆಚ್ಚಿನ ಸಂಸ್ಕರಣೆಯು ಅಸ್ಪಷ್ಟತೆಯನ್ನು ಉಂಟುಮಾಡುತ್ತದೆ, ಆದ್ದರಿಂದ ಮಟ್ಟವನ್ನು ಮಧ್ಯಮವಾಗಿರಿಸಿಕೊಳ್ಳಿ.</string>

@@ -765,6 +765,7 @@
     <string name="audio_filter_loudness_sub">Megemeli a csendes részeket, így a hangerő egyenletes lesz</string>
     <string name="audio_filter_dynamics">Dinamikus tömörítés</string>
     <string name="audio_filter_dynamics_sub">Megszelídíti a hirtelen hangos csúcsokat</string>
+    <string name="audio_filter_dynamics_fallback_sub">Fallback mode running for testing (device rejected the original effect)</string>
     <string name="audio_filter_reverb">Könnyű visszhang</string>
     <string name="audio_filter_reverb_sub">Kis szoba hangulatát ad</string>
     <string name="audio_filter_note">A szűrő nem hozhat létre olyan részletet, amely nem szerepel a forrásban, és nem növelheti a Bluetooth kodeket/bitrátát. A túl sok feldolgozás torzulást okoz, ezért tartsa mérsékelt szinteket.</string>

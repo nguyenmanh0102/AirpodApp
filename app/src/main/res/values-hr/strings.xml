@@ -765,6 +765,7 @@
     <string name="audio_filter_loudness_sub">Podiže tihe dijelove tako da je glasnoća ujednačena</string>
     <string name="audio_filter_dynamics">Dinamička kompresija</string>
     <string name="audio_filter_dynamics_sub">Ukroćuje iznenadne glasne vrhunce</string>
+    <string name="audio_filter_dynamics_fallback_sub">Fallback mode running for testing (device rejected the original effect)</string>
     <string name="audio_filter_reverb">Lagani reverb</string>
     <string name="audio_filter_reverb_sub">Dodaje osjećaj male prostorije</string>
     <string name="audio_filter_note">Filtar ne može stvoriti detalje koji nisu u izvoru ili povećati Bluetooth kodek/bitrate. Previše obrade uzrokuje izobličenje, stoga neka razine budu umjerene.</string>

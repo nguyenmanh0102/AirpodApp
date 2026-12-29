@@ -765,6 +765,7 @@
     <string name="audio_filter_loudness_sub">מרים חלקים שקטים כך שהנפח מרגיש אחיד</string>
     <string name="audio_filter_dynamics">דחיסה דינמית</string>
     <string name="audio_filter_dynamics_sub">מאלף פסגות רועמות פתאומיות</string>
+    <string name="audio_filter_dynamics_fallback_sub">Fallback mode running for testing (device rejected the original effect)</string>
     <string name="audio_filter_reverb">הדהוד קל</string>
     <string name="audio_filter_reverb_sub">מוסיף תחושה של חדר קטן</string>
     <string name="audio_filter_note">מסנן לא יכול ליצור פרטים שאינם במקור או להעלות את ה-codec/bitrate של Bluetooth. יותר מדי עיבוד גורם לעיוות, אז הקפידו על רמות מתונות.</string>

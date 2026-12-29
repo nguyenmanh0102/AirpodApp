@@ -765,6 +765,7 @@
     <string name="audio_filter_loudness_sub">Ngre pjesët e qeta në mënyrë që vëllimi të ndihet i barabartë</string>
     <string name="audio_filter_dynamics">Kompresim dinamik</string>
     <string name="audio_filter_dynamics_sub">Zbut majat e papritura me zë të lartë</string>
+    <string name="audio_filter_dynamics_fallback_sub">Fallback mode running for testing (device rejected the original effect)</string>
     <string name="audio_filter_reverb">Reverb i lehtë</string>
     <string name="audio_filter_reverb_sub">Shton një ndjenjë të dhomës së vogël</string>
     <string name="audio_filter_note">Një filtër nuk mund të krijojë detaje që nuk janë në burim ose të rrisë kodekun/shpejtësinë e Bluetooth-it. Përpunimi i tepërt shkakton shtrembërim, prandaj mbajini nivelet të moderuara.</string>

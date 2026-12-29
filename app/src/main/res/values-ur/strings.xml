@@ -765,6 +765,7 @@
     <string name="audio_filter_loudness_sub">خاموش حصوں کو اٹھاتا ہے تاکہ حجم برابر محسوس ہو۔</string>
     <string name="audio_filter_dynamics">متحرک کمپریشن</string>
     <string name="audio_filter_dynamics_sub">Tames اچانک بلند چوٹیوں</string>
+    <string name="audio_filter_dynamics_fallback_sub">Fallback mode running for testing (device rejected the original effect)</string>
     <string name="audio_filter_reverb">ہلکی ریورب</string>
     <string name="audio_filter_reverb_sub">ایک چھوٹے سے کمرے کا احساس شامل کرتا ہے۔</string>
     <string name="audio_filter_note">ایک فلٹر ایسی تفصیلات نہیں بنا سکتا جو ماخذ میں نہ ہو یا بلوٹوتھ کوڈیک/بٹ ریٹ کو بڑھا سکے۔ بہت زیادہ پروسیسنگ بگاڑ کا سبب بنتی ہے، لہذا سطح کو اعتدال پر رکھیں۔</string>

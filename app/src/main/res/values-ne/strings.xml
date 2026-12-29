@@ -765,6 +765,7 @@
     <string name="audio_filter_loudness_sub">शान्त भागहरू लिन्छ त्यसैले भोल्युम समान महसुस हुन्छ</string>
     <string name="audio_filter_dynamics">गतिशील कम्प्रेसन</string>
     <string name="audio_filter_dynamics_sub">Tames अचानक चर्को चुचुराहरू</string>
+    <string name="audio_filter_dynamics_fallback_sub">Fallback mode running for testing (device rejected the original effect)</string>
     <string name="audio_filter_reverb">लाइट रिवर्ब</string>
     <string name="audio_filter_reverb_sub">एउटा सानो कोठा अनुभव थप्छ</string>
     <string name="audio_filter_note">फिल्टरले स्रोतमा नभएको विवरण सिर्जना गर्न सक्दैन वा ब्लुटुथ कोडेक/बिटरेट बढाउन सक्दैन। धेरै प्रशोधनले विकृति निम्त्याउँछ, त्यसैले स्तरहरू मध्यम राख्नुहोस्।</string>

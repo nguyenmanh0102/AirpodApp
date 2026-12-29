@@ -765,6 +765,7 @@
     <string name="audio_filter_loudness_sub">शांत हिस्सों को ऊपर उठाता है ताकि आवाज़ एक समान महसूस हो</string>
     <string name="audio_filter_dynamics">गतिशील संपीड़न</string>
     <string name="audio_filter_dynamics_sub">अचानक तेज़ चोटियाँ वश में हो जाती हैं</string>
+    <string name="audio_filter_dynamics_fallback_sub">Fallback mode running for testing (device rejected the original effect)</string>
     <string name="audio_filter_reverb">हल्की प्रतिध्वनि</string>
     <string name="audio_filter_reverb_sub">एक छोटे कमरे का अहसास जोड़ता है</string>
     <string name="audio_filter_note">कोई फ़िल्टर वह विवरण नहीं बना सकता जो स्रोत में नहीं है या ब्लूटूथ कोडेक/बिटरेट नहीं बढ़ा सकता। बहुत अधिक प्रसंस्करण विकृति का कारण बनता है, इसलिए स्तर मध्यम रखें।</string>

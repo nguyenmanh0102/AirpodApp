@@ -765,6 +765,7 @@
     <string name="audio_filter_loudness_sub">លើកផ្នែកស្ងាត់ ដើម្បីឱ្យកម្រិតសំឡេងកាន់តែមានអារម្មណ៍</string>
     <string name="audio_filter_dynamics">ការបង្ហាប់ថាមវន្ត</string>
     <string name="audio_filter_dynamics_sub">Tames រំពេចកំពូលភ្នំខ្លាំង</string>
+    <string name="audio_filter_dynamics_fallback_sub">Fallback mode running for testing (device rejected the original effect)</string>
     <string name="audio_filter_reverb">reverb ពន្លឺ</string>
     <string name="audio_filter_reverb_sub">បន្ថែមអារម្មណ៍នៃបន្ទប់តូចមួយ</string>
     <string name="audio_filter_note">តម្រងមិនអាចបង្កើតព័ត៌មានលម្អិតដែលមិនមាននៅក្នុងប្រភព ឬបង្កើនកូឌិក/អត្រាប៊ីតប៊្លូធូសទេ។ ការកែច្នៃច្រើនពេកបណ្តាលឱ្យខូចទ្រង់ទ្រាយ ដូច្នេះរក្សាកម្រិតមធ្យម។</string>

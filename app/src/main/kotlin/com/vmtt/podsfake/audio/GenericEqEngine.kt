@@ -41,6 +41,11 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.Manifest
+import android.media.audiofx.Visualizer
+import android.os.Handler
+import android.os.Looper
 import android.media.audiofx.AudioEffect
 import android.media.audiofx.BassBoost
 import android.media.audiofx.DynamicsProcessing
@@ -57,6 +62,7 @@ import kotlin.math.roundToInt
 
 private const val TAG = "PodsGenericEq"
 private const val PREFS = "pods_generic_eq"
+private const val DYNAMICS_RETRY_DELAY_MS = 60_000L
 
 data class GenericEqBand(
     val index: Int,
@@ -118,6 +124,8 @@ data class GenericEqState(
     val fxReverbLevel: Int = 20,
     /** Hiệu ứng máy không hỗ trợ, hiện rõ thay vì im lặng. */
     val fxUnsupported: Set<String> = emptySet(),
+    /** True khi DynamicsProcessing gốc bị từ chối và đường nén thay thế đang chạy. */
+    val fxDynamicsFallbackActive: Boolean = false,
 )
 
 object GenericEqEngine {
@@ -145,6 +153,32 @@ object GenericEqEngine {
     private val loudnessEnhancers = mutableMapOf<Int, LoudnessEnhancer>()
     private val reverbs = mutableMapOf<Int, PresetReverb>()
     private val dynamicsProcessors = mutableMapOf<Int, DynamicsProcessing>()
+
+    // Máy đã từ chối cả 4 cấu hình DynamicsProcessing trên một
+    // phiên thì không thử lại ở mọi nấc kéo thanh trượt: log thật
+    // ngày 2026-12-30 ghi 120 lỗi giống hệt, có lúc cách nhau chỉ
+    // khoảng 11ms. Chỉ thử lại sau thời gian chờ hoặc khi có phiên
+    // âm thanh mới, để vẫn bắt được trường hợp máy đổi trạng thái.
+    private val dynamicsFailureAtMs = mutableMapOf<Int, Long>()
+    // Đường nén thay thế khi DynamicsProcessing gốc bị máy từ chối:
+    // đo mức nhạc bằng Visualizer (nếu đã có quyền ghi âm) rồi tự
+    // giảm gain đoạn lớn/tăng gain đoạn nhỏ qua LoudnessEnhancer.
+    // Đây là giả lập nén để test tiếng thật, không phải hiệu ứng gốc.
+    private var dynamicsFallbackVisualizer: Visualizer? = null
+    private var dynamicsFallbackLevel = 0f
+    private var dynamicsFallbackGainMb = 0
+    private var dynamicsFallbackSettings: GenericEqState? = null
+    private var dynamicsFallbackLogged = false
+    private val dynamicsFallbackHandler = Handler(Looper.getMainLooper())
+    private val dynamicsFallbackTick = object : Runnable {
+        override fun run() {
+            synchronized(this@GenericEqEngine) {
+                val settings = dynamicsFallbackSettings ?: return
+                applyDynamicsFallbackGain(settings)
+                dynamicsFallbackHandler.postDelayed(this, 140L)
+            }
+        }
+    }
     private val fxUnsupported = mutableSetOf<String>()
     private var globalAttachError: String? = null
 
@@ -217,8 +251,12 @@ object GenericEqEngine {
      */
     @Synchronized
     fun onDeviceDisconnected(mac: String) {
-        connectedKeys -= mac
+        val wasConnected = connectedKeys.remove(mac)
         val wasActive = activeMac == mac
+        // Nhiều nguồn cùng báo một lần ngắt (dịch vụ, view model):
+        // lần báo trùng không tắt lại hiệu ứng và không ghi thêm
+        // dòng log giống hệt.
+        if (!wasConnected && !wasActive) return
         if (wasActive) {
             activeMac = chooseActiveKey()
             disableAllEffects()
@@ -403,6 +441,7 @@ object GenericEqEngine {
     }
 
     private fun releaseSession(sessionId: Int) {
+        dynamicsFailureAtMs.remove(sessionId)
         equalizers.remove(sessionId)?.let { eq ->
             runCatching { eq.enabled = false }
             runCatching { eq.release() }
@@ -449,9 +488,33 @@ object GenericEqEngine {
                 .onFailure { fxUnsupported += "reverb" }
         }
         if (!dynamicsProcessors.containsKey(sessionId)) {
-            runCatching { createDynamics(sessionId) }
-                .onSuccess { dynamicsProcessors[sessionId] = it; fxUnsupported -= "dynamics" }
-                .onFailure { fxUnsupported += "dynamics" }
+            val lastFailureAt = dynamicsFailureAtMs[sessionId]
+            val retryAllowed = lastFailureAt == null ||
+                System.currentTimeMillis() - lastFailureAt >=
+                DYNAMICS_RETRY_DELAY_MS
+            if (retryAllowed) {
+                runCatching { createDynamics(sessionId) }
+                    .onSuccess {
+                        dynamicsProcessors[sessionId] = it
+                        dynamicsFailureAtMs.remove(sessionId)
+                        fxUnsupported -= "dynamics"
+                    }
+                    .onFailure {
+                        dynamicsFailureAtMs[sessionId] =
+                            System.currentTimeMillis()
+                        if (loudnessEnhancers.isEmpty()) {
+                            fxUnsupported += "dynamics"
+                        } else {
+                            fxUnsupported -= "dynamics"
+                        }
+                    }
+            } else if (loudnessEnhancers.isEmpty()) {
+                fxUnsupported += "dynamics"
+            } else {
+                // Có LoudnessEnhancer thì đường nén thay thế dùng được,
+                // không khóa công tắc Nén dải động nữa.
+                fxUnsupported -= "dynamics"
+            }
         }
     }
 
@@ -519,11 +582,34 @@ object GenericEqEngine {
                 fx.enabled = active && settings.fxVirtualizerEnabled
             }.onFailure { fxUnsupported += "virtualizer" }
         }
+        val dynamicsFallback = active && settings.fxDynamicsEnabled &&
+            dynamicsProcessors.isEmpty() && loudnessEnhancers.isNotEmpty()
+        if (dynamicsFallback) {
+            startDynamicsFallback(settings)
+        } else {
+            stopDynamicsFallback()
+        }
         loudnessEnhancers.values.forEach { fx ->
             runCatching {
-                // Mức 0..100 -> tăng độ lớn 0..10 dB.
-                fx.setTargetGain(settings.fxLoudnessLevel * 10)
-                fx.enabled = active && settings.fxLoudnessEnabled
+                // Mức 0..100 -> tăng độ lớn 0..10 dB. Khi nén thay
+                // thế đang chạy, cộng thêm gain nén đã tính theo mức
+                // nhạc; hai hiệu ứng dùng chung một LoudnessEnhancer
+                // nên không mở thêm phiên hiệu ứng thứ hai.
+                val loudnessGain = if (settings.fxLoudnessEnabled) {
+                    settings.fxLoudnessLevel * 10
+                } else {
+                    0
+                }
+                val fallbackGain = if (dynamicsFallback) {
+                    dynamicsFallbackGainMb
+                } else {
+                    0
+                }
+                fx.setTargetGain(
+                    (loudnessGain + fallbackGain).coerceIn(-1200, 1500),
+                )
+                fx.enabled = active &&
+                    (settings.fxLoudnessEnabled || dynamicsFallback)
             }.onFailure { fxUnsupported += "loudness" }
         }
         reverbs.values.forEach { fx ->
@@ -556,8 +642,139 @@ object GenericEqEngine {
                 fx.enabled = active && settings.fxDynamicsEnabled
                 fxUnsupported -= "dynamics"
             }.onFailure {
-                if (dynamicsProcessors.isEmpty()) fxUnsupported += "dynamics"
+                if (dynamicsProcessors.isEmpty() && loudnessEnhancers.isEmpty()) {
+                    fxUnsupported += "dynamics"
+                }
                 Log.w(TAG, "apply DynamicsProcessing failed: ${it.message}")
+            }
+        }
+    }
+
+    private fun startDynamicsFallback(settings: GenericEqState) {
+        dynamicsFallbackSettings = settings
+        if (dynamicsFallbackGainMb == 0) {
+            // Gain bù ban đầu để bật lên nghe khác ngay cả khi chưa
+            // đo được mức nhạc; vòng gain-riding sẽ chỉnh tiếp.
+            dynamicsFallbackGainMb = settings.fxDynamicsLevel * 3
+        }
+        if (!dynamicsFallbackLogged) {
+            dynamicsFallbackLogged = true
+            Log.i(TAG, "Dynamics fallback active level=${settings.fxDynamicsLevel}")
+            com.vmtt.podsfake.utils.PodsDiagnostics.log(
+                "EQ",
+                "Dynamics fallback active (simulated compression) " +
+                    "level=${settings.fxDynamicsLevel}",
+            )
+        }
+        ensureDynamicsFallbackVisualizer()
+        dynamicsFallbackHandler.removeCallbacks(dynamicsFallbackTick)
+        dynamicsFallbackHandler.postDelayed(dynamicsFallbackTick, 140L)
+    }
+
+    private fun stopDynamicsFallback() {
+        if (dynamicsFallbackSettings == null &&
+            dynamicsFallbackVisualizer == null
+        ) {
+            return
+        }
+        dynamicsFallbackSettings = null
+        dynamicsFallbackGainMb = 0
+        dynamicsFallbackLevel = 0f
+        dynamicsFallbackLogged = false
+        dynamicsFallbackHandler.removeCallbacks(dynamicsFallbackTick)
+        runCatching { dynamicsFallbackVisualizer?.setEnabled(false) }
+        runCatching { dynamicsFallbackVisualizer?.release() }
+        dynamicsFallbackVisualizer = null
+    }
+
+    private fun ensureDynamicsFallbackVisualizer() {
+        if (dynamicsFallbackVisualizer != null) return
+        val context = appContext ?: return
+        val granted = context.checkSelfPermission(
+            Manifest.permission.RECORD_AUDIO,
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!granted) return
+        dynamicsFallbackVisualizer = runCatching {
+            Visualizer(0).apply {
+                captureSize = Visualizer.getCaptureSizeRange()[0]
+                    .coerceAtLeast(128)
+                setDataCaptureListener(
+                    object : Visualizer.OnDataCaptureListener {
+                        override fun onWaveFormDataCapture(
+                            visualizer: Visualizer?,
+                            waveform: ByteArray?,
+                            samplingRate: Int,
+                        ) {
+                            if (waveform == null || waveform.isEmpty()) return
+                            var sum = 0.0
+                            var peak = 0f
+                            for (sample in waveform) {
+                                val value = kotlin.math.abs(
+                                    sample.toInt() - 128,
+                                ) / 128f
+                                sum += value * value
+                                if (value > peak) peak = value
+                            }
+                            val rms = kotlin.math.sqrt(
+                                sum / waveform.size,
+                            ).toFloat()
+                            val measured = (rms * 1.8f + peak * 0.35f)
+                                .coerceIn(0f, 1f)
+                            synchronized(this@GenericEqEngine) {
+                                dynamicsFallbackLevel =
+                                    if (measured > dynamicsFallbackLevel) {
+                                        measured
+                                    } else {
+                                        dynamicsFallbackLevel * 0.82f +
+                                            measured * 0.18f
+                                    }
+                            }
+                        }
+
+                        override fun onFftDataCapture(
+                            visualizer: Visualizer?,
+                            fft: ByteArray?,
+                            samplingRate: Int,
+                        ) = Unit
+                    },
+                    Visualizer.getMaxCaptureRate() / 2,
+                    true,
+                    false,
+                )
+                setEnabled(true)
+            }
+        }.getOrNull()
+    }
+
+    private fun applyDynamicsFallbackGain(settings: GenericEqState) {
+        val level = settings.fxDynamicsLevel.coerceIn(0, 100)
+        // Ngưỡng thấp dần khi mức nén cao. Đoạn nhạc lớn bị giảm
+        // gain, đoạn nhỏ được tăng gain bù: cảm giác nén dải động
+        // để test, ghi rõ là chế độ thay thế trong giao diện/log.
+        val threshold = 0.72f - level * 0.0035f
+        val measured = dynamicsFallbackLevel
+        val makeupMb = level * 4
+        val reductionMb = if (measured > threshold) {
+            ((measured - threshold) * level * 22f).toInt()
+        } else {
+            0
+        }
+        val targetMb = (makeupMb - reductionMb).coerceIn(-900, 700)
+        // Làm mượt để tránh bơm gain giật cục.
+        dynamicsFallbackGainMb +=
+            ((targetMb - dynamicsFallbackGainMb) * 0.45f).toInt()
+        val loudnessGain = if (settings.fxLoudnessEnabled) {
+            settings.fxLoudnessLevel * 10
+        } else {
+            0
+        }
+        loudnessEnhancers.values.forEach { fx ->
+            runCatching {
+                fx.setTargetGain(
+                    (loudnessGain + dynamicsFallbackGainMb)
+                        .coerceIn(-1200, 1500),
+                )
+                fx.enabled = activeMac == settings.mac
             }
         }
     }
@@ -603,6 +820,10 @@ object GenericEqEngine {
             attached = hasAttachedEffects() && activeMac == settings.mac,
             attachNote = attachNoteFor(settings),
             fxUnsupported = fxUnsupported.toSet(),
+            fxDynamicsFallbackActive = settings.fxDynamicsEnabled &&
+                activeMac == settings.mac &&
+                dynamicsProcessors.isEmpty() &&
+                loudnessEnhancers.isNotEmpty(),
         )
     }
 
@@ -639,6 +860,7 @@ object GenericEqEngine {
     }
 
     private fun disableAllEffects() {
+        stopDynamicsFallback()
         equalizers.values.forEach { eq ->
             runCatching { eq.enabled = false }
         }

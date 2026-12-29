@@ -765,6 +765,7 @@
     <string name="audio_filter_loudness_sub">શાંત ભાગોને લિફ્ટ કરે છે જેથી વોલ્યુમ સમાન લાગે</string>
     <string name="audio_filter_dynamics">ડાયનેમિક કમ્પ્રેશન</string>
     <string name="audio_filter_dynamics_sub">ટેમ્સ અચાનક મોટેથી શિખરો</string>
+    <string name="audio_filter_dynamics_fallback_sub">Fallback mode running for testing (device rejected the original effect)</string>
     <string name="audio_filter_reverb">પ્રકાશ રીવર્બ</string>
     <string name="audio_filter_reverb_sub">નાના રૂમની લાગણી ઉમેરે છે</string>
     <string name="audio_filter_note">ફિલ્ટર એવી વિગતો બનાવી શકતું નથી કે જે સ્ત્રોતમાં ન હોય અથવા બ્લૂટૂથ કોડેક/બિટરેટ વધારી શકે. વધુ પડતી પ્રક્રિયા વિકૃતિનું કારણ બને છે, તેથી સ્તર મધ્યમ રાખો.</string>

@@ -765,6 +765,7 @@
     <string name="audio_filter_loudness_sub">शांत भाग उचलतो त्यामुळे आवाज समसमान वाटतो</string>
     <string name="audio_filter_dynamics">डायनॅमिक कॉम्प्रेशन</string>
     <string name="audio_filter_dynamics_sub">Tames अचानक जोरात शिखरे</string>
+    <string name="audio_filter_dynamics_fallback_sub">Fallback mode running for testing (device rejected the original effect)</string>
     <string name="audio_filter_reverb">हलकी क्रिया</string>
     <string name="audio_filter_reverb_sub">एक लहान खोली भावना जोडते</string>
     <string name="audio_filter_note">फिल्टर स्त्रोतामध्ये नसलेले तपशील तयार करू शकत नाही किंवा ब्लूटूथ कोडेक/बिटरेट वाढवू शकत नाही. जास्त प्रक्रिया केल्याने विकृती निर्माण होते, त्यामुळे पातळी मध्यम ठेवा.</string>

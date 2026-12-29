@@ -765,6 +765,7 @@
     <string name="audio_filter_loudness_sub">ድምጹ እኩል እንዲሰማ ጸጥ ያሉ ክፍሎችን ያነሳል።</string>
     <string name="audio_filter_dynamics">ተለዋዋጭ መጭመቅ</string>
     <string name="audio_filter_dynamics_sub">ታምስ ድንገተኛ ከፍተኛ ጫፎች</string>
+    <string name="audio_filter_dynamics_fallback_sub">Fallback mode running for testing (device rejected the original effect)</string>
     <string name="audio_filter_reverb">ፈካ ያለ ሬቤ</string>
     <string name="audio_filter_reverb_sub">ትንሽ ክፍል ስሜት ይጨምራል</string>
     <string name="audio_filter_note">ማጣሪያ በምንጩ ውስጥ ያልሆነ ዝርዝር መፍጠር ወይም የብሉቱዝ ኮዴክ/ቢትሬትን ከፍ ማድረግ አይችልም። በጣም ብዙ ሂደት ማዛባትን ያስከትላል፣ ስለዚህ ደረጃዎችን መጠነኛ ያድርጉት።</string>

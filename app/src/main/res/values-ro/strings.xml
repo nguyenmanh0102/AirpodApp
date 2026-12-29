@@ -765,6 +765,7 @@
     <string name="audio_filter_loudness_sub">Ridică părțile silențioase, astfel încât volumul să fie uniform</string>
     <string name="audio_filter_dynamics">Compresie dinamică</string>
     <string name="audio_filter_dynamics_sub">Îmblanzează vârfurile bruște zgomotoase</string>
+    <string name="audio_filter_dynamics_fallback_sub">Fallback mode running for testing (device rejected the original effect)</string>
     <string name="audio_filter_reverb">Reverb ușoară</string>
     <string name="audio_filter_reverb_sub">Adaugă o senzație de cameră mică</string>
     <string name="audio_filter_note">Un filtru nu poate crea detalii care nu se află în sursă sau nu poate crește codecul/bitrate Bluetooth. Prea multă procesare cauzează distorsiuni, așa că mențineți nivelurile moderate.</string>

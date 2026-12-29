@@ -765,6 +765,7 @@
     <string name="audio_filter_loudness_sub">Nâng phần nhỏ để âm lượng đều hơn</string>
     <string name="audio_filter_dynamics">Nén dải động</string>
     <string name="audio_filter_dynamics_sub">Kiềm đỉnh âm lượng đột ngột</string>
+    <string name="audio_filter_dynamics_fallback_sub">Chế độ thay thế đang chạy để test (máy từ chối hiệu ứng gốc)</string>
     <string name="audio_filter_reverb">Vang nhẹ</string>
     <string name="audio_filter_reverb_sub">Thêm cảm giác phòng nhỏ</string>
     <string name="audio_filter_note">Lọc âm không tạo chi tiết không có trong nguồn và không nâng codec/bitrate Bluetooth. Xử lý quá tay gây méo tiếng, hãy giữ mức vừa phải.</string>

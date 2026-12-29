@@ -765,6 +765,7 @@
     <string name="audio_filter_loudness_sub">Mengangkat bagian yang senyap sehingga volume terasa merata</string>
     <string name="audio_filter_dynamics">Kompresi dinamis</string>
     <string name="audio_filter_dynamics_sub">Menjinakkan puncak keras yang tiba-tiba</string>
+    <string name="audio_filter_dynamics_fallback_sub">Fallback mode running for testing (device rejected the original effect)</string>
     <string name="audio_filter_reverb">Gema ringan</string>
     <string name="audio_filter_reverb_sub">Menambah kesan ruangan kecil</string>
     <string name="audio_filter_note">Filter tidak dapat membuat detail yang tidak ada dalam sumbernya atau meningkatkan codec/bitrate Bluetooth. Terlalu banyak pemrosesan menyebabkan distorsi, jadi pertahankan level yang moderat.</string>

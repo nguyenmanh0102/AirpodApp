@@ -765,6 +765,7 @@
     <string name="audio_filter_loudness_sub">Падымае ціхія часткі, каб гучнасць была роўнай</string>
     <string name="audio_filter_dynamics">Дынамічнае сцісканне</string>
     <string name="audio_filter_dynamics_sub">Утаймоўвае раптоўныя гучныя пікі</string>
+    <string name="audio_filter_dynamics_fallback_sub">Fallback mode running for testing (device rejected the original effect)</string>
     <string name="audio_filter_reverb">Лёгкая рэверберацыя</string>
     <string name="audio_filter_reverb_sub">Дадае адчуванне маленькага памяшкання</string>
     <string name="audio_filter_note">Фільтр не можа ствараць дэталі, якіх няма ў крыніцы, або павышаць кодэк/бітрэйт Bluetooth. Занадта інтэнсіўная апрацоўка выклікае скажэнні, таму захоўвайце ўмераны ўзровень.</string>
