@@ -42,8 +42,7 @@ import com.vmtt.podsfake.presentation.viewmodel.AppleViewModel
 @Composable
 fun AccessibilitySettingsScreen(
     viewModel: AppleViewModel,
-    navigateBack: (() -> Unit)?,
-    navigateToTransparencyCustomization: () -> Unit
+    navigateBack: (() -> Unit)?
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
@@ -187,16 +186,6 @@ fun AccessibilitySettingsScreen(
                         )
                     }
                 )
-            }
-
-            if (!hearingAidEnabled && uiState.vendorIdHook) {
-                PodsSection(title = tr(R.string.ui_5041cc9b46)) {
-                    PodsRow(
-                        title = stringResource(R.string.customize_transparency_mode),
-                        subtitle = tr(R.string.ui_41528fc302),
-                        onClick = navigateToTransparencyCustomization
-                    )
-                }
             }
 
             PodsSection(title = stringResource(R.string.tone_volume)) {

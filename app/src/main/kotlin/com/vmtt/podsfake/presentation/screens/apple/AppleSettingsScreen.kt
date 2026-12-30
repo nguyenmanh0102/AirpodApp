@@ -1,5 +1,5 @@
 /*
-    Pods - điểm vào màn hình chính 5 tab.
+    Pods - điểm vào màn hình chính 4 tab.
     Màn hình cài đặt gốc chỉ còn dùng cho bản xem trước và chứa toàn
     bộ tuỳ chọn trùng lặp với các tab nên đã loại bỏ; mọi tuỳ chọn
     nay chỉ xuất hiện một nơi duy nhất trong PodsScreen.
@@ -32,6 +32,9 @@ fun AppleSettingsRoute(
     navigateToMicrophoneSettings: () -> Unit,
     navigateToOverlaySettings: () -> Unit,
     navigateToProxConnectSettings: () -> Unit,
+    navigateToTransparencyCustomization: () -> Unit,
+    navigateToHeartRate: () -> Unit,
+    navigateToRecording: () -> Unit,
     macAddress: MacAddress? = null
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -56,6 +59,9 @@ fun AppleSettingsRoute(
         navigateToMicrophoneSettings = navigateToMicrophoneSettings,
         navigateToOverlaySettings = navigateToOverlaySettings,
         navigateToProxConnectSettings = navigateToProxConnectSettings,
+        navigateToTransparencyCustomization = navigateToTransparencyCustomization,
+        navigateToHeartRate = navigateToHeartRate,
+        navigateToRecording = navigateToRecording,
         macAddress = macAddress
     )
 }

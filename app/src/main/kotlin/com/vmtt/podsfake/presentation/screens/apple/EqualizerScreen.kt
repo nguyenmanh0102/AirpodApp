@@ -121,7 +121,9 @@ fun EqualizerContent(
             val height = 200.dp
             val maxOffset = with(LocalDensity.current) { height.toPx() } / 2
 
-            val offsets = remember(state.customEq) {
+            // Giữ nguyên một bộ state suốt thời gian màn hình mở: tạo lại
+            // theo customEq sẽ làm biểu đồ đang kéo ghi vào state cũ.
+            val offsets = remember(maxOffset) {
                 listOf(
                     mutableFloatStateOf(lerp(maxOffset, -maxOffset, customEq.low.toFloat() / 100)),
                     mutableFloatStateOf(lerp(maxOffset, -maxOffset, customEq.mid.toFloat() / 100)),
@@ -131,6 +133,19 @@ fun EqualizerContent(
 
             val currentPreset by rememberUpdatedState(selectedPreset)
             val currentEq by rememberUpdatedState(customEq)
+
+            // Các mức vừa gửi đi: tiếng vọng của chúng không được kéo
+            // ngược tay người dùng. Mức khác (từ tai nghe) thì đồng bộ.
+            val recentlySent = remember { ArrayDeque<Triple<Int, Int, Int>>() }
+            LaunchedEffect(customEq.low, customEq.mid, customEq.high) {
+                val incoming = Triple(customEq.low, customEq.mid, customEq.high)
+                if (incoming in recentlySent) return@LaunchedEffect
+                listOf(incoming.first, incoming.second, incoming.third)
+                    .forEachIndexed { index, value ->
+                        offsets[index].floatValue =
+                            lerp(maxOffset, -maxOffset, value.toFloat() / 100)
+                    }
+            }
 
             // Áp dụng ngay tức thì khi kéo/chọn, không chờ đóng
             // popup: mỗi lần mức nguyên Trầm/Trung/Cao đổi là gửi
@@ -172,6 +187,8 @@ fun EqualizerContent(
                             savePreset(EQ_PRESET_CUSTOM)
                         }
 
+                        recentlySent.addLast(Triple(low, mid, high))
+                        if (recentlySent.size > 8) recentlySent.removeFirst()
                         setCustomEq(low, mid, high)
                     }
             }

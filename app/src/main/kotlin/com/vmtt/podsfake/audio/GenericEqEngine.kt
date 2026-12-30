@@ -674,6 +674,8 @@ object GenericEqEngine {
                     val settings = readSaved(active)
                     if (!needsEffects(settings)) return@synchronized
                     found.forEach { attachSession(it) }
+                    // Không còn phiên nào: quay lại hiệu ứng toàn cục.
+                    if (equalizers.isEmpty() && bassBoosts.isEmpty()) attachGlobal()
                     applyToAll(settings)
                     publish(settings)
                     if (found.isNotEmpty() && !privilegedProbeLogged) {
@@ -847,7 +849,7 @@ object GenericEqEngine {
 
     private fun applyFx(settings: GenericEqState) {
         val active = activeMac == settings.mac
-        bassBoosts.values.forEach { fx ->
+        bassBoosts.forEach { (sessionId, fx) ->
             runCatching {
                 if (fx.strengthSupported) {
                     // Đường cong căn bậc hai: mức 40% cũ chỉ đạt
@@ -855,7 +857,9 @@ object GenericEqEngine {
                     // 632/1000, 100% vẫn trần 1000 an toàn.
                     fx.setStrength(strengthForLevel(settings.fxBassLevel))
                 }
-                fx.enabled = active && settings.fxBassEnabled
+                // EQ đã mang tăng trầm thì tắt BassBoost, tránh cộng hai lần.
+                fx.enabled = active && settings.fxBassEnabled &&
+                    sessionId !in equalizers
             }.onFailure { fxUnsupported += "bass" }
         }
         virtualizers.values.forEach { fx ->
@@ -1009,10 +1013,6 @@ object GenericEqEngine {
                         fxCurveMb(
                             freqHz,
                             settings.copy(
-                                fxBassEnabled = settings.fxBassEnabled &&
-                                    bassBoosts[sessionId]?.strengthSupported != true,
-                                fxVirtualizerEnabled = settings.fxVirtualizerEnabled &&
-                                    virtualizers[sessionId]?.strengthSupported != true,
                                 fxLoudnessEnabled = settings.fxLoudnessEnabled &&
                                     sessionId !in loudnessEnhancers,
                             ),
@@ -1045,18 +1045,20 @@ object GenericEqEngine {
         if (freqHz <= 0) return 0
         var total = 0f
         if (settings.fxBassEnabled) {
-            val strength = strengthForLevel(settings.fxBassLevel) / 1000f
+            val strength = settings.fxBassLevel / 100f
             val weight = when {
                 freqHz <= 80 -> 1f
                 freqHz <= 160 -> 0.85f
                 freqHz <= 320 -> 0.55f
-                freqHz <= 640 -> 0.25f
+                freqHz <= 640 -> 0.2f
+                // Hạ nhẹ trung âm để trầm nổi rõ.
+                freqHz <= 4000 -> -0.17f
                 else -> 0f
             }
-            total += 950f * strength * weight
+            total += 1200f * strength * weight
         }
         if (settings.fxVirtualizerEnabled) {
-            val strength = strengthForLevel(settings.fxVirtualizerLevel) / 1000f
+            val strength = settings.fxVirtualizerLevel / 100f
             val weight = when {
                 freqHz >= 8000 -> 0.9f
                 freqHz >= 4000 -> 0.75f
@@ -1064,7 +1066,7 @@ object GenericEqEngine {
                 freqHz in 400..1000 -> -0.25f
                 else -> 0f
             }
-            total += 650f * strength * weight
+            total += 900f * strength * weight
         }
         if (settings.fxLoudnessEnabled) {
             val level = settings.fxLoudnessLevel / 100f

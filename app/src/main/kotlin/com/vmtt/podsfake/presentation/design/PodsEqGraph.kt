@@ -242,6 +242,9 @@ fun PodsEqGraph(
     fun indexForX(x: Float, width: Float): Int =
         (x / width * count).toInt().coerceIn(0, count - 1)
 
+    // pointerInput không khởi động lại khi callback đổi: luôn gọi bản mới nhất.
+    val latestOnLevelChange by rememberUpdatedState(onLevelChange)
+
     fun applyDrag(x: Float, y: Float, width: Float, height: Float) {
         val index = indexForX(x, width)
         val newDb = (minDb + (1f - y / height) * (maxDb - minDb))
@@ -256,7 +259,7 @@ fun PodsEqGraph(
             haptics(PodsHaptic.TICK)
         }
         scope.launch { anims[index].snapTo(newDb) }
-        onLevelChange(index, newDb)
+        latestOnLevelChange(index, newDb)
     }
 
     Column(modifier = modifier) {
@@ -318,7 +321,7 @@ fun PodsEqGraph(
                             contentDescription =
                                 detailLabels.getOrElse(activeIndex) { "" }
                         }
-                        .pointerInput(count, enabled, interactive) {
+                        .pointerInput(count, enabled, interactive, minDb, maxDb) {
                             if (!enabled || !interactive) return@pointerInput
                             detectTapGestures { offset ->
                                 draggingIndex = indexForX(
@@ -335,7 +338,7 @@ fun PodsEqGraph(
                                 haptics(PodsHaptic.TICK)
                             }
                         }
-                        .pointerInput(count, enabled, interactive) {
+                        .pointerInput(count, enabled, interactive, minDb, maxDb) {
                             if (!enabled || !interactive) return@pointerInput
                             detectDragGestures(
                                 onDragStart = { offset ->

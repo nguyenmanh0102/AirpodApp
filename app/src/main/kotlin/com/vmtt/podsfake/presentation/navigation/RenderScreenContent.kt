@@ -30,6 +30,8 @@ import com.vmtt.podsfake.presentation.screens.apple.AccessibilitySettingsScreen
 import com.vmtt.podsfake.presentation.screens.apple.AppleSettingsRoute
 import com.vmtt.podsfake.presentation.screens.apple.CallControlScreen
 import com.vmtt.podsfake.presentation.screens.apple.HeadTrackingScreen
+import com.vmtt.podsfake.presentation.screens.apple.HeartRateRoute
+import com.vmtt.podsfake.presentation.screens.apple.RecordingScreenRoute
 import com.vmtt.podsfake.presentation.screens.apple.HearingAidAdjustmentsScreen
 import com.vmtt.podsfake.presentation.screens.apple.HearingAidScreen
 import com.vmtt.podsfake.presentation.screens.apple.HearingProtectionScreen
@@ -192,6 +194,9 @@ fun RenderScreenContent(
                     navigateToMicrophoneSettings = { navigate(Screen.MicrophoneSettings(macAddress)) },
                     navigateToOverlaySettings = { navigate(Screen.OverlaySettings(macAddress)) },
                     navigateToProxConnectSettings = { navigate(Screen.ProxConnectSettings(macAddress)) },
+                    navigateToTransparencyCustomization = { navigate(Screen.TransparencyCustomization(macAddress)) },
+                    navigateToHeartRate = { navigate(Screen.HeartRate(macAddress)) },
+                    navigateToRecording = { navigate(Screen.Recording(macAddress)) },
                     macAddress = device.macAddress
                 )
             }
@@ -246,9 +251,6 @@ fun RenderScreenContent(
             AccessibilitySettingsScreen(
                 viewModel = appleViewModel,
                 navigateBack = navigateBack,
-                navigateToTransparencyCustomization = {
-                    navigate(Screen.TransparencyCustomization(screen.macAddress))
-                }
             )
         }
 
@@ -260,6 +262,32 @@ fun RenderScreenContent(
                 factory = factory
             )
             TransparencySettingsScreen(
+                viewModel = appleViewModel,
+                navigateBack = navigateBack,
+            )
+        }
+
+        is Screen.HeartRate -> {
+            val device = devices[screen.macAddress] as? AppleDevice ?: return
+            val factory = createAppleViewModelFactory(LocalContext.current, device, appDataRepository, recordingRepository, heartRateRepository)
+            val appleViewModel: AppleViewModel = viewModel(
+                key = "${screen.macAddress.value}:${device.connectionNumber}",
+                factory = factory
+            )
+            HeartRateRoute(
+                viewModel = appleViewModel,
+                navigateBack = navigateBack,
+            )
+        }
+
+        is Screen.Recording -> {
+            val device = devices[screen.macAddress] as? AppleDevice ?: return
+            val factory = createAppleViewModelFactory(LocalContext.current, device, appDataRepository, recordingRepository, heartRateRepository)
+            val appleViewModel: AppleViewModel = viewModel(
+                key = "${screen.macAddress.value}:${device.connectionNumber}",
+                factory = factory
+            )
+            RecordingScreenRoute(
                 viewModel = appleViewModel,
                 navigateBack = navigateBack,
             )

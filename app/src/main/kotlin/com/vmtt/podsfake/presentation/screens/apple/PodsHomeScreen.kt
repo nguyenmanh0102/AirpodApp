@@ -104,19 +104,17 @@ import com.vmtt.podsfake.core.bluetooth.MacAddress
 import kotlinx.coroutines.launch
 
 private enum class PodsTab(private val labelRes: Int) {
-    HOME(R.string.ui_738a4cd148),
+    DEVICE(R.string.ui_931c0088e1),
     AUDIO(R.string.ui_ad94243053),
-    HEART(R.string.ui_fe135b6bf5),
-    RECORDING(R.string.ui_5c02d84597),
+    HEALTH(R.string.ui_77e26a9a2c),
     SETTINGS(R.string.ui_01f3f39ff2);
     val label: String get() = tr(labelRes)
 }
 
 private fun tabIcon(tab: PodsTab): ImageVector = when (tab) {
-    PodsTab.HOME -> PodsIcons.Earbuds
+    PodsTab.DEVICE -> PodsIcons.Earbuds
     PodsTab.AUDIO -> PodsIcons.SoundWave
-    PodsTab.HEART -> PodsIcons.HeartPulse
-    PodsTab.RECORDING -> PodsIcons.Mic
+    PodsTab.HEALTH -> PodsIcons.HeartPulse
     PodsTab.SETTINGS -> PodsIcons.Sliders
 }
 
@@ -141,6 +139,9 @@ fun PodsScreen(
     navigateToMicrophoneSettings: () -> Unit,
     navigateToOverlaySettings: () -> Unit,
     navigateToProxConnectSettings: () -> Unit,
+    navigateToTransparencyCustomization: () -> Unit,
+    navigateToHeartRate: () -> Unit,
+    navigateToRecording: () -> Unit,
     macAddress: MacAddress? = null
 ) {
     val tabs = PodsTab.entries
@@ -172,13 +173,16 @@ fun PodsScreen(
                     beyondViewportPageCount = 1
                 ) { page ->
                     when (tabs[page]) {
-                        PodsTab.HOME -> PodsHomeTab(
+                        PodsTab.DEVICE -> PodsHomeTab(
                             uiState = uiState,
                             setControlCommandInt = setControlCommandInt,
                             navigateToLeftLongPress = navigateToLeftLongPress,
                             navigateToRightLongPress = navigateToRightLongPress,
                             navigateToCallControlScreen = navigateToCallControlScreen,
                             navigateToRename = navigateToRename,
+                            navigateToMicrophoneSettings = navigateToMicrophoneSettings,
+                            navigateToHeadTracking = navigateToHeadTracking,
+                            navigateToAccessibility = navigateToAccessibility,
                             macAddress = macAddress?.value,
                         )
                         PodsTab.AUDIO -> PodsAudioTab(
@@ -187,18 +191,14 @@ fun PodsScreen(
                             setCustomEqEnabled = viewModel::setCustomEqEnabled,
                             setCustomEq = viewModel::setCustomEq,
                             setAudioFilterFx = viewModel::setAudioFilterFx,
-                            navigateToMicrophoneSettings = navigateToMicrophoneSettings,
-                            navigateToHeadTracking = navigateToHeadTracking
+                            navigateToTransparencyCustomization = navigateToTransparencyCustomization,
+                            navigateToRecording = navigateToRecording
                         )
-                        // Tab Nhịp tim/Ghi âm hiển thị thẳng màn hình
-                        // đầy đủ, không thẻ trung gian phải bấm thêm.
-                        PodsTab.HEART -> HeartRateRoute(
-                            viewModel = viewModel,
-                            navigateBack = null
-                        )
-                        PodsTab.RECORDING -> RecordingScreenRoute(
-                            viewModel = viewModel,
-                            navigateBack = null
+                        PodsTab.HEALTH -> PodsHealthTab(
+                            uiState = uiState,
+                            navigateToHeartRate = navigateToHeartRate,
+                            navigateToHearingProtection = navigateToHearingProtection,
+                            navigateToHearingAid = navigateToHearingAid
                         )
                         PodsTab.SETTINGS -> PodsSettingsTab(
                             uiState = uiState,
@@ -206,9 +206,6 @@ fun PodsScreen(
                             appSettingsViewModel = appSettingsViewModel,
                             updateSettings = updateSettings,
                             disconnect = disconnect,
-                            navigateToHearingProtection = navigateToHearingProtection,
-                            navigateToHearingAid = navigateToHearingAid,
-                            navigateToAccessibility = navigateToAccessibility,
                             navigateToVersion = navigateToVersion,
                             navigateToOverlaySettings = navigateToOverlaySettings,
                             navigateToProxConnectSettings = navigateToProxConnectSettings
@@ -404,6 +401,9 @@ private fun PodsHomeTab(
     navigateToRightLongPress: () -> Unit,
     navigateToCallControlScreen: (action: String) -> Unit,
     navigateToRename: () -> Unit,
+    navigateToMicrophoneSettings: () -> Unit,
+    navigateToHeadTracking: () -> Unit,
+    navigateToAccessibility: () -> Unit,
     macAddress: String? = null
 ) {
     val state = uiState.state
@@ -667,6 +667,33 @@ private fun PodsHomeTab(
                         iconTint = PodsColors.TextSecondary,
                         onClick = navigateToRename
                     )
+                    PodsDivider()
+                    PodsRow(
+                        title = tr(R.string.ui_056ba157b3),
+                        subtitle = tr(R.string.ui_e94450350d),
+                        icon = PodsIcons.Mic,
+                        iconTint = PodsColors.Success,
+                        onClick = navigateToMicrophoneSettings
+                    )
+                    if (baseCapabilities.contains(BaseCapability.HEAD_GESTURES)) {
+                        PodsDivider()
+                        PodsRow(
+                            title = tr(R.string.ui_4e97757304),
+                            subtitle = tr(R.string.ui_fd458b0376),
+                            icon = PodsIcons.HeadGesture,
+                            iconTint = PodsColors.Violet,
+                            value = if (settings.headGesturesEnabled) tr(R.string.ui_1994d0fa68) else tr(R.string.ui_e149b2f3ed),
+                            onClick = navigateToHeadTracking
+                        )
+                    }
+                    PodsDivider()
+                    PodsRow(
+                        title = tr(R.string.ui_67ecc37ca3),
+                        subtitle = tr(R.string.ui_f8c93116b6),
+                        icon = PodsIcons.Accessibility,
+                        iconTint = PodsColors.TextSecondary,
+                        onClick = navigateToAccessibility
+                    )
                 }
             }
         }
@@ -682,8 +709,8 @@ private fun PodsAudioTab(
     setCustomEqEnabled: (Boolean) -> Unit,
     setCustomEq: (Int, Int, Int) -> Unit,
     setAudioFilterFx: (String, Boolean, Int) -> Unit,
-    navigateToMicrophoneSettings: () -> Unit,
-    navigateToHeadTracking: () -> Unit
+    navigateToTransparencyCustomization: () -> Unit,
+    navigateToRecording: () -> Unit
 ) {
     val state = uiState.state
     val metadata = uiState.metadata
@@ -756,27 +783,28 @@ private fun PodsAudioTab(
             }
         }
         item(key = "more") {
+            val hearingAidEnabled =
+                state.controlStates[ControlCommandIdentifier.HEARING_AID]?.getOrNull(1) == 0x01.toByte() &&
+                    state.controlStates[ControlCommandIdentifier.HEARING_AID]?.getOrNull(0) == 0x01.toByte()
             Column {
                 PodsGroupLabel(tr(R.string.ui_cc88682f18))
                 PodsCard {
-                    PodsRow(
-                        title = tr(R.string.ui_056ba157b3),
-                        subtitle = tr(R.string.ui_e94450350d),
-                        icon = PodsIcons.Mic,
-                        iconTint = PodsColors.Success,
-                        onClick = navigateToMicrophoneSettings
-                    )
-                    if (baseCapabilities.contains(BaseCapability.HEAD_GESTURES)) {
-                        PodsDivider()
+                    if (!hearingAidEnabled && uiState.vendorIdHook) {
                         PodsRow(
-                            title = tr(R.string.ui_4e97757304),
-                            subtitle = tr(R.string.ui_fd458b0376),
-                            icon = PodsIcons.HeadGesture,
-                            iconTint = PodsColors.Violet,
-                            value = if (uiState.settings.headGesturesEnabled) tr(R.string.ui_1994d0fa68) else tr(R.string.ui_e149b2f3ed),
-                            onClick = navigateToHeadTracking
+                            title = stringResource(R.string.customize_transparency_mode),
+                            subtitle = tr(R.string.ui_41528fc302),
+                            icon = PodsIcons.EarWaves,
+                            iconTint = PodsColors.ElectricBlue,
+                            onClick = navigateToTransparencyCustomization
                         )
+                        PodsDivider()
                     }
+                    PodsRow(
+                        title = tr(R.string.ui_5c02d84597),
+                        icon = PodsIcons.Mic,
+                        iconTint = PodsColors.PulsePink,
+                        onClick = navigateToRecording
+                    )
                 }
             }
         }
@@ -791,9 +819,6 @@ private fun PodsSettingsTab(
     appSettingsViewModel: AppSettingsViewModel,
     updateSettings: (transform: (AppleSettings) -> AppleSettings) -> Unit,
     disconnect: () -> Unit,
-    navigateToHearingProtection: () -> Unit,
-    navigateToHearingAid: () -> Unit,
-    navigateToAccessibility: () -> Unit,
     navigateToVersion: () -> Unit,
     navigateToOverlaySettings: () -> Unit,
     navigateToProxConnectSettings: () -> Unit
@@ -862,34 +887,6 @@ private fun PodsSettingsTab(
                 },
             )
         }
-        item(key = "health") {
-            Column {
-                PodsGroupLabel(tr(R.string.ui_77e26a9a2c))
-                PodsCard {
-                    PodsRow(
-                        title = tr(R.string.ui_bbd5d36aac),
-                        icon = PodsIcons.EarShield,
-                        iconTint = PodsColors.Success,
-                        onClick = navigateToHearingProtection
-                    )
-                    PodsDivider()
-                    PodsRow(
-                        title = tr(R.string.ui_266aed4723),
-                        icon = PodsIcons.Ear,
-                        iconTint = PodsColors.MiuixBlue,
-                        onClick = navigateToHearingAid
-                    )
-                    PodsDivider()
-                    PodsRow(
-                        title = tr(R.string.ui_67ecc37ca3),
-                        subtitle = tr(R.string.ui_f8c93116b6),
-                        icon = PodsIcons.Accessibility,
-                        iconTint = PodsColors.TextSecondary,
-                        onClick = navigateToAccessibility
-                    )
-                }
-            }
-        }
         item(key = "app") {
             PodsApplicationSettingsGroup(appSettingsViewModel)
         }
@@ -938,4 +935,48 @@ private fun PodsSettingsTab(
         item(key = "bottom") { Spacer(modifier = Modifier.height(10.dp)) }
     }
 
+}
+
+@Composable
+private fun PodsHealthTab(
+    uiState: AppleUiState,
+    navigateToHeartRate: () -> Unit,
+    navigateToHearingProtection: () -> Unit,
+    navigateToHearingAid: () -> Unit
+) {
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        item(key = "title") {
+            PodsLargeTitle(title = tr(R.string.ui_77e26a9a2c))
+        }
+        item(key = "health") {
+            PodsCard {
+                PodsRow(
+                    title = tr(R.string.ui_fe135b6bf5),
+                    icon = PodsIcons.HeartPulse,
+                    iconTint = PodsColors.PulsePink,
+                    value = uiState.state.currentHeartRate?.bpm?.let { "$it BPM" },
+                    onClick = navigateToHeartRate
+                )
+                PodsDivider()
+                PodsRow(
+                    title = tr(R.string.ui_bbd5d36aac),
+                    icon = PodsIcons.EarShield,
+                    iconTint = PodsColors.Success,
+                    onClick = navigateToHearingProtection
+                )
+                PodsDivider()
+                PodsRow(
+                    title = tr(R.string.ui_266aed4723),
+                    icon = PodsIcons.Ear,
+                    iconTint = PodsColors.MiuixBlue,
+                    onClick = navigateToHearingAid
+                )
+            }
+        }
+    }
 }
