@@ -163,36 +163,6 @@ fun IslandExpandedSizeAndPositionScreen(
                     )
                 }
 
-                PodsSection {
-                    PodsSliderRow(
-                        title = stringResource(R.string.height) + if (debugMode) " (${islandSettings.expandedHeight})" else "",
-                        value = islandSettings.expandedHeight,
-                        valueRange = 0f..(screenHeight / 4f),
-                        onValueChange = {
-                        updateIslandSettings(
-                            islandSettings.copy(
-                                expandedHeight = it
-                            )
-                        )
-                    }
-                    )
-                }
-
-                PodsSection {
-                    PodsSliderRow(
-                        title = stringResource(R.string.width) + if (debugMode) " (${islandSettings.expandedWidth})" else "",
-                        value = islandSettings.expandedWidth,
-                        valueRange = 0f..screenWidth.toFloat(),
-                        onValueChange = {
-                        updateIslandSettings(
-                            islandSettings.copy(
-                                expandedWidth = it
-                            )
-                        )
-                    }
-                    )
-                }
-
                 PodsPrimaryButton(text = stringResource(R.string.reset), onClick = { resetSettings() })
             }
 

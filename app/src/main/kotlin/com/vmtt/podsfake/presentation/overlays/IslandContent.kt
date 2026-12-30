@@ -3,6 +3,7 @@ package com.vmtt.podsfake.presentation.overlays
 import android.util.Log
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -28,6 +29,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -163,15 +165,10 @@ private fun IslandGlassContent(
         with(density) { 38.dp.toPx() },
         with(density) { 44.dp.toPx() }
     )
-    val maxExpandedWidthPx = minOf(
-        with(density) { 340.dp.toPx() },
-        (screenWidthPx - with(density) { 24.dp.toPx() })
-            .coerceAtLeast(with(density) { 280.dp.toPx() })
-    )
-    val expandedWidthPx = islandSettings.expandedWidth.coerceIn(
-        with(density) { 300.dp.toPx() },
-        maxExpandedWidthPx
-    )
+    // Rộng theo màn hình, tối đa 360dp; khi mở rộng cao theo nội dung.
+    val expandedWidthPx = with(density) {
+        minOf(configuration.screenWidthDp - 24, 360).dp.toPx()
+    }
     val expandedHeightPx = islandSettings.expandedHeight.coerceIn(
         with(density) {
             if (islandSettings.showListeningModeControl) 164.dp.toPx()
@@ -266,13 +263,16 @@ private fun IslandGlassContent(
 
     Box(
         modifier = Modifier
-            .requiredSize(width = widthDp, height = heightDp)
+            .then(
+                if (expanded) Modifier.requiredWidth(widthDp).animateContentSize()
+                else Modifier.requiredSize(width = widthDp, height = heightDp)
+            )
             .padding(horizontal = 2.dp, vertical = 2.dp),
         contentAlignment = Alignment.Center
     ) {
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .then(if (expanded) Modifier.fillMaxWidth() else Modifier.fillMaxSize())
                 .liquidGlassPressScale(press)
                 .liquidGlassOverlaySurface(
                     shape = shape,

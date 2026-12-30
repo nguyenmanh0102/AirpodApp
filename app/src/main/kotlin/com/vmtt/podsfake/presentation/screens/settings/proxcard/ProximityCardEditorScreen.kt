@@ -341,49 +341,6 @@ private fun ProximityCardSizeControls(
             )
         }
 
-        PodsCard {
-            PodsSliderRow(
-                title = stringResource(R.string.height) +
-                    if (debugMode) {
-                        " (${proximityCardSettings.height})"
-                    } else {
-                        ""
-                    },
-                value = proximityCardSettings.height.coerceIn(
-                    dpPx(ProximityCardSettings.MIN_HEIGHT_DP),
-                    dpPx(ProximityCardSettings.MAX_HEIGHT_DP)
-                ),
-                valueRange = dpPx(ProximityCardSettings.MIN_HEIGHT_DP)..
-                    dpPx(ProximityCardSettings.MAX_HEIGHT_DP),
-                valueLabel =
-                    "${(proximityCardSettings.height / density.density).toInt()} dp",
-                onValueChange = { value ->
-                    updateProximityCardSettings { it.copy(height = value) }
-                }
-            )
-        }
-
-        PodsCard {
-            PodsSliderRow(
-                title = stringResource(R.string.width) +
-                    if (debugMode) {
-                        " (${proximityCardSettings.width})"
-                    } else {
-                        ""
-                    },
-                value = proximityCardSettings.width.coerceIn(
-                    dpPx(ProximityCardSettings.MIN_WIDTH_DP),
-                    dpPx(ProximityCardSettings.MAX_WIDTH_DP)
-                ),
-                valueRange = dpPx(ProximityCardSettings.MIN_WIDTH_DP)..
-                    dpPx(ProximityCardSettings.MAX_WIDTH_DP),
-                valueLabel =
-                    "${(proximityCardSettings.width / density.density).toInt()} dp",
-                onValueChange = { value ->
-                    updateProximityCardSettings { it.copy(width = value) }
-                }
-            )
-        }
     }
 }
 
@@ -452,16 +409,6 @@ private fun ProximityCardCustomizeControls(
                     updateProximityCardSettings {
                         it.copy(showConnectButton = value)
                     }
-                }
-            )
-        }
-
-        PodsCard {
-            PodsToggleRow(
-                title = stringResource(R.string.use_video_loop),
-                checked = proximityCardSettings.useVideo,
-                onCheckedChange = { value ->
-                    updateProximityCardSettings { it.copy(useVideo = value) }
                 }
             )
         }

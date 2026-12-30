@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -174,24 +175,14 @@ private fun ProximityGlassContent(
     val density = LocalDensity.current
     val configuration = LocalConfiguration.current
 
-    // Kích thước tuỳ chỉnh lưu bằng pixel. Thẻ mới thấp khoảng
-    // một nửa thẻ cũ trong ảnh chụp 29/12: mặc định khoảng
-    // 218dp cao, dải tuỳ chỉnh thật 196-248dp. Trước đây thẻ bị
-    // kẹp cứng 380-430dp nên kéo thanh trượt gần như không đổi.
-    val settingsWidthDp = with(density) { settings.width.toDp() }
-    val settingsHeightDp = with(density) { settings.height.toDp() }
-    val cardWidth = settingsWidthDp.coerceIn(
-        ProximityCardSettings.MIN_WIDTH_DP.dp,
-        minOf(
-            ProximityCardSettings.MAX_WIDTH_DP.dp,
-            (configuration.screenWidthDp - 20).dp
-                .coerceAtLeast(ProximityCardSettings.MIN_WIDTH_DP.dp)
-        )
-    )
-    val cardHeight = settingsHeightDp.coerceIn(
-        ProximityCardSettings.MIN_HEIGHT_DP.dp,
-        ProximityCardSettings.MAX_HEIGHT_DP.dp
-    )
+    // Tự tính kích thước theo màn hình; chiều cao thẻ bám theo nội dung.
+    val screenWidth = configuration.screenWidthDp.dp
+    val screenHeight = configuration.screenHeightDp.dp
+    // Màn thấp (xoay ngang) thì đặt ảnh cạnh pin, còn lại xếp dọc.
+    val sideBySide = configuration.screenHeightDp < 480
+    val cardWidth = (screenWidth - 24.dp).coerceAtMost(if (sideBySide) 560.dp else 420.dp)
+    val mediaHeight = if (sideBySide) 84.dp else (screenHeight * 0.14f).coerceIn(84.dp, 140.dp)
+    val buttonHeight = 46.dp
     val radiusDp = with(density) { settings.borderRadius.toDp() }
         .coerceIn(
             ProximityCardSettings.MIN_BORDER_RADIUS_DP.dp,
@@ -203,10 +194,6 @@ private fun ProximityGlassContent(
     val foreground = if (dark) Color.White else Color(0xFF15171C)
     val bottomMargin = with(density) { settings.offsetY.toDp() }
         .coerceIn(0.dp, ProximityCardSettings.MAX_OFFSET_DP.dp)
-    // Chiều cao vùng ảnh/pin co giãn theo chiều cao thẻ đã chọn
-    // để tuỳ chỉnh cao/thấp nhìn thấy ngay mà không cắt thông tin.
-    val mediaHeight = (cardHeight - 138.dp).coerceIn(58.dp, 96.dp)
-    val buttonHeight = if (cardHeight >= 228.dp) 46.dp else 42.dp
 
     fun dismiss() {
         onDismissed()
@@ -281,7 +268,7 @@ private fun ProximityGlassContent(
             Box(
                 modifier = Modifier
                     .width(cardWidth)
-                    .height(cardHeight)
+                    .heightIn(max = screenHeight - 48.dp)
                     .offset { IntOffset(0, offsetY.value.roundToInt()) }
                     .draggable(
                         orientation = Orientation.Vertical,
@@ -320,8 +307,8 @@ private fun ProximityGlassContent(
             ) {
                 Column(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
@@ -392,62 +379,36 @@ private fun ProximityGlassContent(
                         }
                     }
 
-                    // Ảnh và pin nằm cùng một hàng để thẻ thấp
-                    // khoảng một nửa mà vẫn đủ thông tin. Ảnh
-                    // tai/hộp vốn trong suốt: không clip, không
-                    // nền, không viền hộp đen quanh ảnh.
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(mediaHeight),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .width(124.dp)
-                                .height(mediaHeight),
-                            contentAlignment = Alignment.Center
+                    // Luôn dùng ảnh PNG trong suốt: video cũ có nền trắng đặc.
+                    val media: @Composable (Modifier) -> Unit = { mediaModifier ->
+                        Row(
+                            modifier = mediaModifier.height(mediaHeight),
+                            horizontalArrangement = Arrangement.spacedBy(
+                                16.dp, Alignment.CenterHorizontally
+                            ),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            if (settings.useVideo) {
-                                // Video vòng lặp có nền đen sẵn;
-                                // hoà Screen để phần đen tan vào
-                                // nền kính, chỉ tai/hộp trắng hiện.
-                                LoopingVideoView(
-                                    videoResId = videoResId,
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .clip(RoundedCornerShape(20.dp))
-                                        .graphicsLayer {
-                                            compositingStrategy =
-                                                CompositingStrategy.Offscreen
-                                            blendMode = BlendMode.Screen
-                                        }
-                                )
-                            } else {
+                            Image(
+                                painter = painterResource(primaryImageRes),
+                                contentDescription = name,
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier
+                                    .weight(1.2f, fill = false)
+                                    .height(mediaHeight)
+                            )
+                            if (caseImageRes != null) {
                                 Image(
-                                    painter = painterResource(primaryImageRes),
-                                    contentDescription = name,
+                                    painter = painterResource(caseImageRes),
+                                    contentDescription = stringResource(R.string.case_alt),
                                     contentScale = ContentScale.Fit,
                                     modifier = Modifier
-                                        .align(Alignment.CenterStart)
-                                        .width(if (caseImageRes != null) 82.dp else 118.dp)
-                                        .height(mediaHeight)
+                                        .weight(1f, fill = false)
+                                        .height(mediaHeight * 0.85f)
                                 )
-                                if (caseImageRes != null) {
-                                    Image(
-                                        painter = painterResource(caseImageRes),
-                                        contentDescription = stringResource(R.string.case_alt),
-                                        contentScale = ContentScale.Fit,
-                                        modifier = Modifier
-                                            .align(Alignment.CenterEnd)
-                                            .width(54.dp)
-                                            .height(mediaHeight)
-                                    )
-                                }
                             }
                         }
-
+                    }
+                    val battery: @Composable (Modifier) -> Unit = { batteryModifier ->
                         OverlayBatteryRow(
                             batteries = batteries,
                             leftLabel = stringResource(R.string.left),
@@ -456,8 +417,21 @@ private fun ProximityGlassContent(
                             headsetLabel = stringResource(R.string.headset),
                             dark = dark,
                             compact = true,
-                            modifier = Modifier.weight(1f)
+                            modifier = batteryModifier
                         )
+                    }
+                    if (sideBySide) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            media(Modifier.weight(1f))
+                            battery(Modifier.weight(1.5f))
+                        }
+                    } else {
+                        media(Modifier.fillMaxWidth())
+                        battery(Modifier.fillMaxWidth())
                     }
 
                     Row(
@@ -520,95 +494,4 @@ private fun ProximityGlassContent(
             }
         }
     }
-}
-
-@Composable
-fun LoopingVideoView(
-    @RawRes videoResId: Int,
-    modifier: Modifier = Modifier
-) {
-    val context = LocalContext.current
-    var isVideoReady by remember { mutableStateOf(false) }
-    var aspectRatio by remember { mutableFloatStateOf(16f / 9f) }
-
-    LaunchedEffect(videoResId) {
-        val retriever = MediaMetadataRetriever()
-        try {
-            val afd = context.resources.openRawResourceFd(videoResId)
-            retriever.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
-            afd.close()
-            val w = retriever.extractMetadata(
-                MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH
-            )?.toFloatOrNull()
-            val h = retriever.extractMetadata(
-                MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT
-            )?.toFloatOrNull()
-            if (w != null && h != null && h > 0f) {
-                aspectRatio = w / h
-            }
-        } catch (_: Exception) {
-        } finally {
-            retriever.release()
-        }
-    }
-
-    AndroidView(
-        modifier = modifier
-            .aspectRatio(aspectRatio)
-            .alpha(if (isVideoReady) 1f else 0f),
-        factory = { ctx ->
-            TextureView(ctx).apply {
-                isOpaque = false
-                surfaceTextureListener = object : TextureView.SurfaceTextureListener {
-                    private var mediaPlayer: MediaPlayer? = null
-
-                    override fun onSurfaceTextureAvailable(
-                        surfaceTexture: SurfaceTexture,
-                        width: Int,
-                        height: Int
-                    ) {
-                        val surface = AndroidSurface(surfaceTexture)
-                        mediaPlayer = MediaPlayer().apply {
-                            val uri = Uri.parse(
-                                "android.resource://${ctx.packageName}/$videoResId"
-                            )
-                            setDataSource(ctx, uri)
-                            setSurface(surface)
-                            isLooping = true
-                            setOnInfoListener { _, what, _ ->
-                                if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) {
-                                    isVideoReady = true
-                                }
-                                false
-                            }
-                            setOnPreparedListener { mp -> mp.start() }
-                            prepareAsync()
-                        }
-                    }
-
-                    override fun onSurfaceTextureSizeChanged(
-                        st: SurfaceTexture,
-                        w: Int,
-                        h: Int
-                    ) = Unit
-
-                    override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
-                        mediaPlayer?.release()
-                        mediaPlayer = null
-                        return true
-                    }
-
-                    override fun onSurfaceTextureUpdated(st: SurfaceTexture) {
-                        if (!isVideoReady) isVideoReady = true
-                        val mp = mediaPlayer ?: return
-                        if (mp.isPlaying && mp.duration > 0 &&
-                            mp.currentPosition >= mp.duration - 60
-                        ) {
-                            mp.seekTo(0)
-                        }
-                    }
-                }
-            }
-        }
-    )
 }

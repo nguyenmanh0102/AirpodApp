@@ -18,12 +18,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -49,7 +50,10 @@ fun LiquidGlassOverlayTheme(
 ) {
     val context = LocalContext.current
     remember { PodsUiStyleStore.init(context) }
+    val density = LocalDensity.current
     CompositionLocalProvider(
+        // Chữ hệ thống quá lớn làm vỡ ô pin trong cửa sổ nổi.
+        LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.15f)),
         LocalPodsUiStyle provides PodsUiStyle.LIQUID_GLASS,
         LocalPodsDarkTheme provides dark
     ) {
@@ -93,11 +97,6 @@ fun Modifier.liquidGlassOverlaySurface(
         PodsUiStyleStore.glassEdgeBrightness).coerceIn(0f, 0.92f)
     return this
         .liquidGlassRefraction(cornerRadius = cornerRadius, press = press)
-        .shadow(
-            elevation = if (dark) 18.dp else 14.dp,
-            shape = shape,
-            clip = false
-        )
         .clip(shape)
         .background(Brush.linearGradient(listOf(top, bottom)))
         .border(borderWidth, Color.White.copy(alpha = edgeAlpha), shape)

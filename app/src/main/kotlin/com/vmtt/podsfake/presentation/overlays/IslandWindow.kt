@@ -276,16 +276,11 @@ class IslandWindow(
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
         }
         val metrics = context.resources.displayMetrics
-        val screenWidthPx = metrics.widthPixels
-        // Không ép cửa sổ đảo rộng 94% màn hình nữa: cửa sổ chỉ
-        // vừa viên đảo iOS tối đa 340dp, chừa lề hai bên.
-        val maxExpandedWidthPx = minOf(
-            (340f * metrics.density).toInt(),
-            screenWidthPx - (24f * metrics.density).toInt()
-        ).coerceAtLeast((280f * metrics.density).toInt())
-        val expandedWidthPx = appSettings.islandSettings.expandedWidth
-            .toInt()
-            .coerceIn((300f * metrics.density).toInt(), maxExpandedWidthPx)
+        // Cùng công thức với IslandContent.
+        val expandedWidthPx = minOf(
+            metrics.widthPixels - (24f * metrics.density).toInt(),
+            (360f * metrics.density).toInt()
+        )
         return WindowManager.LayoutParams(
             if (state == IslandState.EXPANDED) expandedWidthPx
             else WindowManager.LayoutParams.WRAP_CONTENT,
