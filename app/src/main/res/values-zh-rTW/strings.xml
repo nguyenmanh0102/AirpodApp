@@ -756,6 +756,7 @@
     <string name="eq_preset_custom">客製化</string>
     <string name="eq_preset_library">預設庫</string>
     <string name="audio_filter_title">音訊濾波器</string>
+    <string name="audio_filter_privilege_note">Works better if you enable Shizuku/root</string>
     <string name="audio_filter_subtitle">手機上的真實訊號處理，依設備保存。僅使用一層：在開啟時關閉品牌應用程式 EQ。</string>
     <string name="audio_filter_bass">低音增強器</string>
     <string name="audio_filter_bass_sub">加深低頻</string>
@@ -931,6 +932,7 @@
     <string name="diag_telegram_saved_guide">已將 %1$s 儲存到 Download/Pods。在 @noname252513 聊天中點按附件並選擇此檔案。</string>
     <string name="eq_intensity">EQ strength</string>
     <string name="eq_intensity_sub">Higher is easier to hear. Lower it if the sound distorts.</string>
-    <string name="eq_status_music_session">Active on the music app session</string>
-    <string name="eq_status_global_only">Only attached to the global stream; this music app may bypass EQ. Keep Pods open, restart playback, or try another music app.</string>
+    <string name="eq_status_music_session">Active on the music app session (found automatically via root/Shizuku when available)</string>
+    <string name="eq_status_global_only">Only attached to the global stream; this music app may bypass the filter. Pods keeps searching for the real music session via root/Shizuku; keep music playing and toggle the filter once.</string>
+    <string name="eq_tap_more_filters">Tap to show more filters</string>
 </resources>

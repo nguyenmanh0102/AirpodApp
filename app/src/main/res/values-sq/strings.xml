@@ -756,6 +756,7 @@
     <string name="eq_preset_custom">Me porosi</string>
     <string name="eq_preset_library">Biblioteka e paracaktuar</string>
     <string name="audio_filter_title">Filtri audio</string>
+    <string name="audio_filter_privilege_note">Works better if you enable Shizuku/root</string>
     <string name="audio_filter_subtitle">Përpunim real i sinjalit në telefon, i ruajtur për pajisje. Përdorni vetëm një shtresë: fikni aplikacionin e markës EQ kur kjo është aktive.</string>
     <string name="audio_filter_bass">Përmirësues i basit</string>
     <string name="audio_filter_bass_sub">Thellon frekuencat e ulëta</string>
@@ -931,6 +932,7 @@
     <string name="diag_telegram_saved_guide">%1$s u ruajt në Download/Pods. Në bisedën me @noname252513, prek bashkëngjit dhe zgjidh këtë skedar.</string>
     <string name="eq_intensity">EQ strength</string>
     <string name="eq_intensity_sub">Higher is easier to hear. Lower it if the sound distorts.</string>
-    <string name="eq_status_music_session">Active on the music app session</string>
-    <string name="eq_status_global_only">Only attached to the global stream; this music app may bypass EQ. Keep Pods open, restart playback, or try another music app.</string>
+    <string name="eq_status_music_session">Active on the music app session (found automatically via root/Shizuku when available)</string>
+    <string name="eq_status_global_only">Only attached to the global stream; this music app may bypass the filter. Pods keeps searching for the real music session via root/Shizuku; keep music playing and toggle the filter once.</string>
+    <string name="eq_tap_more_filters">Tap to show more filters</string>
 </resources>

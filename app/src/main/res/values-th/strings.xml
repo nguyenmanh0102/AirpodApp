@@ -756,6 +756,7 @@
     <string name="eq_preset_custom">กำหนดเอง</string>
     <string name="eq_preset_library">ห้องสมุดที่ตั้งไว้ล่วงหน้า</string>
     <string name="audio_filter_title">ตัวกรองเสียง</string>
+    <string name="audio_filter_privilege_note">Works better if you enable Shizuku/root</string>
     <string name="audio_filter_subtitle">การประมวลผลสัญญาณจริงบนโทรศัพท์ บันทึกต่ออุปกรณ์ ใช้เพียงเลเยอร์เดียวเท่านั้น: ปิด EQ ของแอปแบรนด์ในขณะที่เปิดอยู่</string>
     <string name="audio_filter_bass">ตัวเพิ่มเสียงเบส</string>
     <string name="audio_filter_bass_sub">เพิ่มความถี่ต่ำให้ลึกขึ้น</string>
@@ -931,6 +932,7 @@
     <string name="diag_telegram_saved_guide">บันทึก %1$s ใน Download/Pods แล้ว ในแชท @noname252513 แตะแนบไฟล์และเลือกไฟล์นี้</string>
     <string name="eq_intensity">EQ strength</string>
     <string name="eq_intensity_sub">Higher is easier to hear. Lower it if the sound distorts.</string>
-    <string name="eq_status_music_session">Active on the music app session</string>
-    <string name="eq_status_global_only">Only attached to the global stream; this music app may bypass EQ. Keep Pods open, restart playback, or try another music app.</string>
+    <string name="eq_status_music_session">Active on the music app session (found automatically via root/Shizuku when available)</string>
+    <string name="eq_status_global_only">Only attached to the global stream; this music app may bypass the filter. Pods keeps searching for the real music session via root/Shizuku; keep music playing and toggle the filter once.</string>
+    <string name="eq_tap_more_filters">Tap to show more filters</string>
 </resources>

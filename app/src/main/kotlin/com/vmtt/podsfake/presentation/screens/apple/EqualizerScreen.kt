@@ -104,7 +104,6 @@ fun EqualizerScreen(
 
     PodsDeepScaffold(
         title = stringResource(R.string.equalizer),
-        subtitle = tr(R.string.ui_d3bedd49bb),
         navigateBack = navigateBack
     ) {
         Column(
@@ -167,22 +166,17 @@ fun EqualizerScreen(
             PodsSection(title = tr(R.string.ui_baacf1bebf)) {
                 PodsChoiceRow(
                     title = tr(R.string.ui_a8e308c4b1),
-                    subtitle = tr(R.string.ui_cee1794b1a),
                     selected = !enabled,
                     onClick = { setCustomEqEnabled(false) }
                 )
                 PodsChoiceRow(
                     title = tr(R.string.ui_0b14e25bba),
-                    subtitle = tr(R.string.ui_751ee7062d),
                     selected = enabled,
                     onClick = { setCustomEqEnabled(true) }
                 )
             }
 
-            PodsSection(
-                title = tr(R.string.ui_c634f9fdb0),
-                description = tr(R.string.ui_ea70a94f8e)
-            ) {
+            PodsSection(title = tr(R.string.ui_c634f9fdb0)) {
                 EqPresetPicker(
                     selectedPresetId = selectedPreset,
                     onSelect = { id ->
@@ -247,7 +241,6 @@ fun EqualizerScreen(
             PodsSection {
                 AudioFilterSection(
                     eq = uiState.audioFilter,
-                    subtitleRes = R.string.audio_filter_airpods_subtitle,
                     onChange = setAudioFilterFx,
                 )
             }

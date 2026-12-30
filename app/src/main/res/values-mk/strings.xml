@@ -756,6 +756,7 @@
     <string name="eq_preset_custom">Прилагодено</string>
     <string name="eq_preset_library">Претходно поставена библиотека</string>
     <string name="audio_filter_title">Аудио филтер</string>
+    <string name="audio_filter_privilege_note">Works better if you enable Shizuku/root</string>
     <string name="audio_filter_subtitle">Вистинска обработка на сигнал на телефонот, зачувана по уред. Користете само еден слој: исклучете ја апликацијата за бренд EQ додека е вклучена.</string>
     <string name="audio_filter_bass">Подобрувач на бас</string>
     <string name="audio_filter_bass_sub">Ги продлабочува ниските фреквенции</string>
@@ -931,6 +932,7 @@
     <string name="diag_telegram_saved_guide">%1$s е зачуван во Download/Pods. Во разговорот со @noname252513 допрете прикачи и изберете ја оваа датотека.</string>
     <string name="eq_intensity">EQ strength</string>
     <string name="eq_intensity_sub">Higher is easier to hear. Lower it if the sound distorts.</string>
-    <string name="eq_status_music_session">Active on the music app session</string>
-    <string name="eq_status_global_only">Only attached to the global stream; this music app may bypass EQ. Keep Pods open, restart playback, or try another music app.</string>
+    <string name="eq_status_music_session">Active on the music app session (found automatically via root/Shizuku when available)</string>
+    <string name="eq_status_global_only">Only attached to the global stream; this music app may bypass the filter. Pods keeps searching for the real music session via root/Shizuku; keep music playing and toggle the filter once.</string>
+    <string name="eq_tap_more_filters">Tap to show more filters</string>
 </resources>

@@ -443,6 +443,19 @@ object PrivilegedPermissionManager {
             tr(R.string.ui_056ba157b3),
             "pm grant $pkg android.permission.RECORD_AUDIO"
         ),
+        // Phiên nhạc thật cho EQ/lọc âm: DUMP/MODIFY_AUDIO_ROUTING
+        // giúp Android không ẩn danh mã phiên app nhạc. Optional vì
+        // ColorOS có thể từ chối; đường dumpsys audio vẫn còn.
+        GrantCommand(
+            "DUMP",
+            "pm grant $pkg android.permission.DUMP",
+            optional = true
+        ),
+        GrantCommand(
+            "MODIFY_AUDIO_ROUTING",
+            "pm grant $pkg android.permission.MODIFY_AUDIO_ROUTING",
+            optional = true
+        ),
         GrantCommand(
             tr(R.string.ui_eed0c9ff73),
             "dumpsys deviceidle whitelist +$pkg"

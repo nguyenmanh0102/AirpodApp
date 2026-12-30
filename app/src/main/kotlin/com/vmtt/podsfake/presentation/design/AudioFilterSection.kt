@@ -29,7 +29,6 @@ import com.vmtt.podsfake.presentation.icons.PodsIcons
 @Composable
 fun AudioFilterSection(
     eq: GenericEqState,
-    subtitleRes: Int,
     onChange: (effect: String, enabled: Boolean, level: Int) -> Unit,
 ) {
     val palette = podsPalette()
@@ -42,9 +41,9 @@ fun AudioFilterSection(
         fontWeight = FontWeight.SemiBold,
         color = palette.textPrimary,
     )
-    Spacer(modifier = Modifier.height(4.dp))
+    Spacer(modifier = Modifier.height(3.dp))
     Text(
-        text = tr(subtitleRes),
+        text = tr(R.string.audio_filter_privilege_note),
         fontSize = 12.sp,
         color = palette.textSecondary,
     )
@@ -69,7 +68,6 @@ fun AudioFilterSection(
     }
     AudioFilterRow(
         titleRes = R.string.audio_filter_bass,
-        subtitleRes = R.string.audio_filter_bass_sub,
         enabled = eq.fxBassEnabled,
         level = eq.fxBassLevel,
         unsupported = "bass" in eq.fxUnsupported,
@@ -77,7 +75,6 @@ fun AudioFilterSection(
     )
     AudioFilterRow(
         titleRes = R.string.audio_filter_virtualizer,
-        subtitleRes = R.string.audio_filter_virtualizer_sub,
         enabled = eq.fxVirtualizerEnabled,
         level = eq.fxVirtualizerLevel,
         unsupported = "virtualizer" in eq.fxUnsupported,
@@ -85,7 +82,6 @@ fun AudioFilterSection(
     )
     AudioFilterRow(
         titleRes = R.string.audio_filter_loudness,
-        subtitleRes = R.string.audio_filter_loudness_sub,
         enabled = eq.fxLoudnessEnabled,
         level = eq.fxLoudnessLevel,
         unsupported = "loudness" in eq.fxUnsupported,
@@ -96,7 +92,7 @@ fun AudioFilterSection(
         subtitleRes = if (eq.fxDynamicsFallbackActive) {
             R.string.audio_filter_dynamics_fallback_sub
         } else {
-            R.string.audio_filter_dynamics_sub
+            null
         },
         enabled = eq.fxDynamicsEnabled,
         level = eq.fxDynamicsLevel,
@@ -105,17 +101,10 @@ fun AudioFilterSection(
     )
     AudioFilterRow(
         titleRes = R.string.audio_filter_reverb,
-        subtitleRes = R.string.audio_filter_reverb_sub,
         enabled = eq.fxReverbEnabled,
         level = eq.fxReverbLevel,
         unsupported = "reverb" in eq.fxUnsupported,
         onChange = { on, level -> onChange("reverb", on, level) },
-    )
-    Spacer(modifier = Modifier.height(6.dp))
-    Text(
-        text = tr(R.string.audio_filter_note),
-        fontSize = 12.sp,
-        color = palette.textSecondary,
     )
 }
 
@@ -123,7 +112,7 @@ fun AudioFilterSection(
 @Composable
 private fun AudioFilterRow(
     titleRes: Int,
-    subtitleRes: Int,
+    subtitleRes: Int? = null,
     enabled: Boolean,
     level: Int,
     unsupported: Boolean,
@@ -132,10 +121,10 @@ private fun AudioFilterRow(
     Column {
         PodsToggleRow(
             title = tr(titleRes),
-            subtitle = if (unsupported) {
-                tr(R.string.audio_filter_unsupported)
-            } else {
-                tr(subtitleRes)
+            subtitle = when {
+                unsupported -> tr(R.string.audio_filter_unsupported)
+                subtitleRes != null -> tr(subtitleRes)
+                else -> null
             },
             checked = enabled && !unsupported,
             enabled = !unsupported,

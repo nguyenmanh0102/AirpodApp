@@ -756,6 +756,7 @@
     <string name="eq_preset_custom">سفارشی</string>
     <string name="eq_preset_library">کتابخانه از پیش تعیین شده</string>
     <string name="audio_filter_title">فیلتر صوتی</string>
+    <string name="audio_filter_privilege_note">Works better if you enable Shizuku/root</string>
     <string name="audio_filter_subtitle">پردازش سیگنال واقعی در تلفن، ذخیره شده در هر دستگاه. فقط از یک لایه استفاده کنید: زمانی که این برنامه EQ فعال است، آن را خاموش کنید.</string>
     <string name="audio_filter_bass">تقویت کننده باس</string>
     <string name="audio_filter_bass_sub">فرکانس های پایین را عمیق می کند</string>
@@ -931,6 +932,7 @@
     <string name="diag_telegram_saved_guide">%1$s در Download/Pods ذخیره شد. در گفتگوی @noname252513 روی پیوست بزنید و این پرونده را انتخاب کنید.</string>
     <string name="eq_intensity">EQ strength</string>
     <string name="eq_intensity_sub">Higher is easier to hear. Lower it if the sound distorts.</string>
-    <string name="eq_status_music_session">Active on the music app session</string>
-    <string name="eq_status_global_only">Only attached to the global stream; this music app may bypass EQ. Keep Pods open, restart playback, or try another music app.</string>
+    <string name="eq_status_music_session">Active on the music app session (found automatically via root/Shizuku when available)</string>
+    <string name="eq_status_global_only">Only attached to the global stream; this music app may bypass the filter. Pods keeps searching for the real music session via root/Shizuku; keep music playing and toggle the filter once.</string>
+    <string name="eq_tap_more_filters">Tap to show more filters</string>
 </resources>

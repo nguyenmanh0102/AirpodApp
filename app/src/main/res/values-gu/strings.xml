@@ -756,6 +756,7 @@
     <string name="eq_preset_custom">કસ્ટમ</string>
     <string name="eq_preset_library">પ્રીસેટ લાઇબ્રેરી</string>
     <string name="audio_filter_title">ઓડિયો ફિલ્ટર</string>
+    <string name="audio_filter_privilege_note">Works better if you enable Shizuku/root</string>
     <string name="audio_filter_subtitle">ફોન પર વાસ્તવિક સિગ્નલ પ્રોસેસિંગ, ઉપકરણ દીઠ સાચવવામાં આવે છે. ફક્ત એક સ્તરનો ઉપયોગ કરો: જ્યારે આ ચાલુ હોય ત્યારે બ્રાન્ડ એપ્લિકેશન EQ બંધ કરો.</string>
     <string name="audio_filter_bass">બાસ વધારનાર</string>
     <string name="audio_filter_bass_sub">ઓછી ફ્રિક્વન્સીને વધારે છે</string>
@@ -931,6 +932,7 @@
     <string name="diag_telegram_saved_guide">%1$s Download/Pods માં સાચવાઈ. @noname252513 ચેટમાં જોડો પર ટૅપ કરી આ ફાઇલ પસંદ કરો.</string>
     <string name="eq_intensity">EQ strength</string>
     <string name="eq_intensity_sub">Higher is easier to hear. Lower it if the sound distorts.</string>
-    <string name="eq_status_music_session">Active on the music app session</string>
-    <string name="eq_status_global_only">Only attached to the global stream; this music app may bypass EQ. Keep Pods open, restart playback, or try another music app.</string>
+    <string name="eq_status_music_session">Active on the music app session (found automatically via root/Shizuku when available)</string>
+    <string name="eq_status_global_only">Only attached to the global stream; this music app may bypass the filter. Pods keeps searching for the real music session via root/Shizuku; keep music playing and toggle the filter once.</string>
+    <string name="eq_tap_more_filters">Tap to show more filters</string>
 </resources>

@@ -46,6 +46,7 @@ import android.Manifest
 import android.media.audiofx.Visualizer
 import android.os.Handler
 import android.os.Looper
+import android.os.Process
 import android.media.audiofx.AudioEffect
 import android.media.audiofx.BassBoost
 import android.media.audiofx.DynamicsProcessing
@@ -56,7 +57,11 @@ import android.media.audiofx.Virtualizer
 import android.media.AudioManager
 import android.media.AudioPlaybackConfiguration
 import android.util.Log
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlin.math.ln
@@ -165,6 +170,29 @@ object GenericEqEngine {
     // được nhớ để gắn ngay khi cần, thay vì bỏ lỡ broadcast mở phiên.
     private val announcedSessions = linkedSetOf<Int>()
     private var lastApplySummary: String? = null
+    private var pendingApplySummary: String? = null
+    private val applySummaryHandler = Handler(Looper.getMainLooper())
+    private val applySummaryRunnable = Runnable {
+        synchronized(this@GenericEqEngine) {
+            val summary = pendingApplySummary ?: return@synchronized
+            pendingApplySummary = null
+            if (summary != lastApplySummary) {
+                lastApplySummary = summary
+                Log.i(TAG, summary)
+                com.vmtt.podsfake.utils.PodsDiagnostics.log("EQ", summary)
+            }
+        }
+    }
+    private var playbackSessionProbeLogged = false
+    // Phiên app nhạc tìm qua dumpsys audio bằng root/Shizuku.
+    // Android 14+ ẩn danh mã phiên với app thường và nhiều app
+    // nhạc không công bố phiên, nên đây là đường chính để lọc âm
+    // gắn đúng luồng nhạc thay vì chỉ luồng toàn cục session 0.
+    private val privilegedSessions = linkedSetOf<Int>()
+    private var privilegedProbeAtMs = 0L
+    private var privilegedProbeInFlight = false
+    private var privilegedProbeLogged = false
+    private val probeScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var activeMac: String? = null
     private val connectedKeys = linkedSetOf<String>()
 
@@ -239,6 +267,7 @@ object GenericEqEngine {
             configs: MutableList<AudioPlaybackConfiguration>?,
         ) {
             synchronized(this@GenericEqEngine) {
+                discoverPlaybackSessions(configs)
                 val mac = activeMac ?: return
                 val settings = readSaved(mac)
                 if (!needsEffects(settings)) return
@@ -248,6 +277,7 @@ object GenericEqEngine {
                 attachGlobal()
                 applyToAll(settings)
                 publish(settings)
+                discoverPrivilegedSessions()
             }
         }
     }
@@ -513,8 +543,140 @@ object GenericEqEngine {
         // Lọc âm AirPods không cần EQ 10 dải: vẫn thử gắn năm hiệu
         // ứng ngay cả khi Equalizer toàn cục bị máy chặn.
         attachFx(0)
-        announcedSessions.toList().forEach { attachSession(it) }
+        discoverPlaybackSessions()
+        (announcedSessions + privilegedSessions).toList()
+            .forEach { attachSession(it) }
         if (hasAttachedEffects()) globalAttachError = null
+        discoverPrivilegedSessions()
+    }
+
+    /**
+     * Một số app nhạc không gửi broadcast mở phiên hiệu ứng. Log
+     * thật 2026-12-30 cho thấy sessions=1 (chỉ toàn cục) và
+     * musicSessions=0 dù lọc âm đang bật, nên thử đọc mã phiên từ
+     * cấu hình phát đang hoạt động bằng phản chiếu. API này không
+     * công khai trên mọi bản Android: không đọc được thì bỏ qua êm,
+     * vẫn giữ đường broadcast + toàn cục như cũ.
+     */
+    private fun discoverPlaybackSessions(
+        supplied: List<AudioPlaybackConfiguration>? = null,
+    ) {
+        val configs = supplied ?: runCatching {
+            appContext?.getSystemService(AudioManager::class.java)
+                ?.activePlaybackConfigurations
+        }.getOrNull() ?: return
+        var discovered = 0
+        configs.forEach { config ->
+            val sessionId = runCatching {
+                // Tên thật trong AOSP là getSessionId() (@SystemApi),
+                // không phải getAudioSessionId: bản trước gọi sai tên
+                // nên chỉ còn đường field, dễ bị ẩn danh/chặn.
+                val method = config.javaClass.methods.firstOrNull {
+                    (it.name == "getSessionId" ||
+                        it.name == "getAudioSessionId") &&
+                        it.parameterTypes.isEmpty()
+                } ?: runCatching {
+                    config.javaClass.getDeclaredMethod("getSessionId")
+                }.getOrNull() ?: return@runCatching null
+                (method.invoke(config) as? Number)?.toInt()
+            }.getOrNull() ?: runCatching {
+                val field = config.javaClass.declaredFields.firstOrNull {
+                    it.name.contains("session", ignoreCase = true) &&
+                        (it.type == Int::class.javaPrimitiveType ||
+                            it.type == Integer::class.java)
+                } ?: return@runCatching null
+                field.isAccessible = true
+                (field.get(config) as? Number)?.toInt()
+            }.getOrNull()
+            if (sessionId != null && sessionId > 0 &&
+                announcedSessions.add(sessionId)
+            ) {
+                discovered++
+            }
+        }
+        if (discovered > 0 && !playbackSessionProbeLogged) {
+            playbackSessionProbeLogged = true
+            com.vmtt.podsfake.utils.PodsDiagnostics.log(
+                "EQ",
+                "Discovered $discovered active playback session(s) " +
+                    "for EQ/filter attach",
+            )
+        }
+    }
+
+
+    /**
+     * Tìm phiên nhạc thật qua `dumpsys audio` bằng root/Shizuku
+     * không tương tác. Chỉ chạy khi đang cần hiệu ứng, tối đa một
+     * lần mỗi 4 giây và một lần tại một thời điểm, để không gọi su
+     * liên tục. Không có đặc quyền thì bỏ qua êm và giữ đường toàn
+     * cục + broadcast như cũ; giao diện vẫn báo rõ trạng thái.
+     */
+    private fun discoverPrivilegedSessions() {
+        val context = appContext ?: return
+        val mac = activeMac ?: return
+        if (!needsEffects(readSaved(mac))) return
+        val now = System.currentTimeMillis()
+        if (privilegedProbeInFlight || now - privilegedProbeAtMs < 4_000L) return
+        privilegedProbeAtMs = now
+        privilegedProbeInFlight = true
+        probeScope.launch {
+            try {
+                val report = com.vmtt.podsfake.privileged
+                    .PrivilegedPermissionManager.runCommand(
+                        context,
+                        label = "audio session",
+                        command = "dumpsys audio 2>/dev/null | " +
+                            "grep -E 'sessionId[:=]' || true",
+                    )
+                val output = report?.results?.firstOrNull()
+                    ?.takeIf { it.success }?.output ?: return@launch
+                val found = AudioSessionDumpParser.parseStartedSessions(
+                    output,
+                    Process.myUid(),
+                )
+                synchronized(this@GenericEqEngine) {
+                    val stale = privilegedSessions - found.toSet()
+                    stale.forEach { sessionId ->
+                        privilegedSessions -= sessionId
+                        if (sessionId !in announcedSessions) {
+                            releaseSession(sessionId)
+                        }
+                    }
+                    var added = 0
+                    found.forEach { sessionId ->
+                        if (privilegedSessions.add(sessionId)) added++
+                    }
+                    val active = activeMac ?: return@synchronized
+                    val settings = readSaved(active)
+                    if (!needsEffects(settings)) return@synchronized
+                    found.forEach { attachSession(it) }
+                    applyToAll(settings)
+                    publish(settings)
+                    if (found.isNotEmpty() && !privilegedProbeLogged) {
+                        privilegedProbeLogged = true
+                        com.vmtt.podsfake.utils.PodsDiagnostics.log(
+                            "EQ",
+                            "Privileged audio session discovery via " +
+                                "${report.source}: ${found.size} started " +
+                                "session(s), musicSessions=" +
+                                "${musicSessionCount()}",
+                        )
+                    } else if (added > 0) {
+                        com.vmtt.podsfake.utils.PodsDiagnostics.log(
+                            "EQ",
+                            "Privileged audio sessions updated: " +
+                                "found=${found.size} added=$added " +
+                                "musicSessions=${musicSessionCount()}",
+                        )
+                    }
+                }
+            } finally {
+                synchronized(this@GenericEqEngine) {
+                    privilegedProbeInFlight = false
+                }
+            }
+        }
     }
 
     private fun attachSession(sessionId: Int) {
@@ -905,16 +1067,31 @@ object GenericEqEngine {
                     } else {
                         levels.getOrElse(i) { 0 }
                     }
-                    val level = (baseLevel * settings.intensityPercent / 100)
+                    // EQ mang lọc âm: BassBoost/Virtualizer trên
+                    // ColorOS có thể strengthSupported=false hoặc
+                    // bị bỏ qua, bật mà nghe không khác. Cộng đường
+                    // cong lọc âm vào chính EQ phía điện thoại để
+                    // A/B bật/tắt khác rõ trên cùng phiên nhạc.
+                    // AirPods chỉ nhận phần lọc âm, không nhận EQ
+                    // 10 dải của thiết bị hãng khác.
+                    val userLevel = if (
+                        settings.enabled &&
+                        !settings.mac.startsWith("airpods:")
+                    ) {
+                        baseLevel * settings.intensityPercent / 100
+                    } else {
+                        0
+                    }
+                    val level = (userLevel +
+                        fxCurveMb(freqHz, settings))
                         .coerceIn(
                             maxOf(min, -EQ_SAFE_LIMIT_MB),
                             minOf(max, EQ_SAFE_LIMIT_MB),
                         )
                     eq.setBandLevel(i.toShort(), level.toShort())
                 }
-                eq.enabled = settings.enabled &&
-                    !settings.mac.startsWith("airpods:") &&
-                    activeMac == settings.mac
+                eq.enabled = activeMac == settings.mac &&
+                    needsEffects(settings)
             }.onFailure {
                 Log.w(TAG, "apply EQ failed", it)
                 com.vmtt.podsfake.utils.PodsDiagnostics.error("EQ", "Apply EQ/filter failed", it)
@@ -922,6 +1099,50 @@ object GenericEqEngine {
         }
         applyFx(settings)
         logApplySummary(settings)
+    }
+
+
+    /**
+     * Đường cong lọc âm cộng vào EQ mang (millibel theo tần số).
+     * Tăng trầm: kệ trầm mạnh ở dải thấp, tắt dần tới trung.
+     * Âm trường ảo: nâng cao/trung cao, lõm nhẹ trung để rộng hơn.
+     * Cân bằng độ lớn: nâng nhẹ hai đầu. Vang/Nén không giả bằng EQ.
+     */
+    private fun fxCurveMb(freqHz: Int, settings: GenericEqState): Int {
+        if (freqHz <= 0) return 0
+        var total = 0f
+        if (settings.fxBassEnabled) {
+            val strength = strengthForLevel(settings.fxBassLevel) / 1000f
+            val weight = when {
+                freqHz <= 80 -> 1f
+                freqHz <= 160 -> 0.85f
+                freqHz <= 320 -> 0.55f
+                freqHz <= 640 -> 0.25f
+                else -> 0f
+            }
+            total += 950f * strength * weight
+        }
+        if (settings.fxVirtualizerEnabled) {
+            val strength = strengthForLevel(settings.fxVirtualizerLevel) / 1000f
+            val weight = when {
+                freqHz >= 8000 -> 0.9f
+                freqHz >= 4000 -> 0.75f
+                freqHz >= 2000 -> 0.4f
+                freqHz in 400..1000 -> -0.25f
+                else -> 0f
+            }
+            total += 650f * strength * weight
+        }
+        if (settings.fxLoudnessEnabled) {
+            val level = settings.fxLoudnessLevel / 100f
+            val weight = when {
+                freqHz <= 160 -> 0.7f
+                freqHz >= 6000 -> 0.6f
+                else -> 0.15f
+            }
+            total += 450f * level * weight
+        }
+        return total.roundToInt()
     }
 
     private fun strengthForLevel(level: Int): Short =
@@ -966,7 +1187,7 @@ object GenericEqEngine {
     }
 
     private fun musicSessionCount(): Int =
-        announcedSessions.count { id ->
+        (announcedSessions + privilegedSessions).count { id ->
             equalizers[id]?.let {
                 runCatching { it.enabled }.getOrDefault(false)
             } == true || bassBoosts[id]?.let {
@@ -978,21 +1199,48 @@ object GenericEqEngine {
 
     private fun hasEnabledEffects(): Boolean = enabledSessionCount() > 0
 
+
+    /** Quyền điều khiển hiệu ứng đọc lại từ hệ thống: ok/lost. */
+    private fun controlSummary(): String {
+        val effects = listOf(
+            equalizers.values, bassBoosts.values, virtualizers.values,
+            loudnessEnhancers.values, reverbs.values,
+            dynamicsProcessors.values,
+        ).flatten()
+        if (effects.isEmpty()) return "none"
+        val lost = effects.count {
+            !runCatching { it.hasControl() }.getOrDefault(true)
+        }
+        return if (lost == 0) "ok" else "lost$lost/${effects.size}"
+    }
+
     private fun logApplySummary(settings: GenericEqState) {
         if (!needsEffects(settings) || activeMac != settings.mac) return
-        val summary = "EQ apply enabled=${settings.enabled} " +
+        val target = if (settings.mac.startsWith("airpods:")) {
+            "airpods"
+        } else {
+            "generic"
+        }
+        val summary = "EQ apply target=$target " +
+            "eqEnabled=${settings.enabled} " +
             "preset=${settings.presetId} intensity=${settings.intensityPercent} " +
             "sessions=${enabledSessionCount()} " +
             "musicSessions=${musicSessionCount()} " +
+            "announcedSessions=${announcedSessions.size} " +
+            "privilegedSessions=${privilegedSessions.size} " +
+            "control=${controlSummary()} " +
             "fx bass=${settings.fxBassEnabled}/${settings.fxBassLevel} " +
             "virt=${settings.fxVirtualizerEnabled}/${settings.fxVirtualizerLevel} " +
             "loud=${settings.fxLoudnessEnabled}/${settings.fxLoudnessLevel} " +
             "dyn=${settings.fxDynamicsEnabled}/${settings.fxDynamicsLevel} " +
             "reverb=${settings.fxReverbEnabled}/${settings.fxReverbLevel}"
+        // Kéo thanh trượt gọi áp dụng ở từng nấc: log thật có 76
+        // dòng EQ apply trong khoảng 37 giây. Chỉ ghi trạng thái
+        // cuối sau khi tay dừng 800ms, hiệu ứng vẫn áp ngay.
         if (summary != lastApplySummary) {
-            lastApplySummary = summary
-            Log.i(TAG, summary)
-            com.vmtt.podsfake.utils.PodsDiagnostics.log("EQ", summary)
+            pendingApplySummary = summary
+            applySummaryHandler.removeCallbacks(applySummaryRunnable)
+            applySummaryHandler.postDelayed(applySummaryRunnable, 800L)
         }
     }
 

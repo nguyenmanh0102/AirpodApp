@@ -756,6 +756,7 @@
     <string name="eq_preset_custom">Custom</string>
     <string name="eq_preset_library">Preset library</string>
     <string name="audio_filter_title">Audio filter</string>
+    <string name="audio_filter_privilege_note">Works better if you enable Shizuku/root</string>
     <string name="audio_filter_subtitle">Real signal processing on the phone, saved per device. Use one layer only: turn off the brand app EQ while this is on.</string>
     <string name="audio_filter_bass">Bass enhancer</string>
     <string name="audio_filter_bass_sub">Deepens low frequencies</string>
@@ -765,11 +766,11 @@
     <string name="audio_filter_loudness_sub">Lifts quiet parts so volume feels even</string>
     <string name="audio_filter_dynamics">Dynamic compression</string>
     <string name="audio_filter_dynamics_sub">Tames sudden loud peaks</string>
-    <string name="audio_filter_dynamics_fallback_sub">Fallback mode running for testing (device rejected the original effect)</string>
+    <string name="audio_filter_dynamics_fallback_sub">Fallback mode</string>
     <string name="audio_filter_reverb">Light reverb</string>
     <string name="audio_filter_reverb_sub">Adds a small room feel</string>
     <string name="audio_filter_note">A filter cannot create detail that is not in the source or raise the Bluetooth codec/bitrate. Too much processing causes distortion, so keep levels moderate.</string>
-    <string name="audio_filter_unsupported">This effect is not supported on this device</string>
+    <string name="audio_filter_unsupported">Unsupported</string>
     <string name="audio_filter_airpods_subtitle">Phone-side processing saved for these AirPods. It stacks with the 3-band EQ in the earbuds, so keep levels light; it does not raise the AAC codec.</string>
     <string name="info_title">Information</string>
     <string name="weather_title">Weather</string>
@@ -931,6 +932,7 @@
     <string name="diag_telegram_saved_guide">Saved %1$s to Download/Pods. In the @noname252513 chat, tap attach and choose this file.</string>
     <string name="eq_intensity">EQ strength</string>
     <string name="eq_intensity_sub">Higher is easier to hear. Lower it if the sound distorts.</string>
-    <string name="eq_status_music_session">Active on the music app session</string>
-    <string name="eq_status_global_only">Only attached to the global stream; this music app may bypass EQ. Keep Pods open, restart playback, or try another music app.</string>
+    <string name="eq_status_music_session">Active on music app session</string>
+    <string name="eq_status_global_only">Global stream only</string>
+    <string name="eq_tap_more_filters">Tap to show more filters</string>
 </resources>

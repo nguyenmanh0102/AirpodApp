@@ -756,6 +756,7 @@
     <string name="eq_preset_custom">Προσαρμοσμένο</string>
     <string name="eq_preset_library">Προκαθορισμένη βιβλιοθήκη</string>
     <string name="audio_filter_title">Φίλτρο ήχου</string>
+    <string name="audio_filter_privilege_note">Works better if you enable Shizuku/root</string>
     <string name="audio_filter_subtitle">Πραγματική επεξεργασία σήματος στο τηλέφωνο, αποθηκευμένη ανά συσκευή. Χρησιμοποιήστε μόνο ένα επίπεδο: απενεργοποιήστε το EQ της εφαρμογής επωνυμίας ενώ είναι ενεργοποιημένο.</string>
     <string name="audio_filter_bass">Ενισχυτικό μπάσων</string>
     <string name="audio_filter_bass_sub">Βαθαίνει τις χαμηλές συχνότητες</string>
@@ -931,6 +932,7 @@
     <string name="diag_telegram_saved_guide">Το %1$s αποθηκεύτηκε στο Download/Pods. Στη συνομιλία με @noname252513 πατήστε επισύναψη και επιλέξτε αυτό το αρχείο.</string>
     <string name="eq_intensity">EQ strength</string>
     <string name="eq_intensity_sub">Higher is easier to hear. Lower it if the sound distorts.</string>
-    <string name="eq_status_music_session">Active on the music app session</string>
-    <string name="eq_status_global_only">Only attached to the global stream; this music app may bypass EQ. Keep Pods open, restart playback, or try another music app.</string>
+    <string name="eq_status_music_session">Active on the music app session (found automatically via root/Shizuku when available)</string>
+    <string name="eq_status_global_only">Only attached to the global stream; this music app may bypass the filter. Pods keeps searching for the real music session via root/Shizuku; keep music playing and toggle the filter once.</string>
+    <string name="eq_tap_more_filters">Tap to show more filters</string>
 </resources>

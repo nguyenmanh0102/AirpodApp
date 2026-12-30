@@ -756,6 +756,7 @@
     <string name="eq_preset_custom">Tuỳ chỉnh</string>
     <string name="eq_preset_library">Thư viện preset</string>
     <string name="audio_filter_title">Trình lọc âm</string>
+    <string name="audio_filter_privilege_note">Hoạt động tốt hơn nếu bạn bật Shizuku/root</string>
     <string name="audio_filter_subtitle">Xử lý tín hiệu thật trên điện thoại, lưu riêng theo thiết bị. Chỉ dùng một lớp: tắt EQ app hãng khi đã bật tại đây.</string>
     <string name="audio_filter_bass">Tăng trầm</string>
     <string name="audio_filter_bass_sub">Làm sâu dải trầm</string>
@@ -765,11 +766,11 @@
     <string name="audio_filter_loudness_sub">Nâng phần nhỏ để âm lượng đều hơn</string>
     <string name="audio_filter_dynamics">Nén dải động</string>
     <string name="audio_filter_dynamics_sub">Kiềm đỉnh âm lượng đột ngột</string>
-    <string name="audio_filter_dynamics_fallback_sub">Chế độ thay thế đang chạy để test (máy từ chối hiệu ứng gốc)</string>
+    <string name="audio_filter_dynamics_fallback_sub">Chế độ thay thế</string>
     <string name="audio_filter_reverb">Vang nhẹ</string>
     <string name="audio_filter_reverb_sub">Thêm cảm giác phòng nhỏ</string>
     <string name="audio_filter_note">Lọc âm không tạo chi tiết không có trong nguồn và không nâng codec/bitrate Bluetooth. Xử lý quá tay gây méo tiếng, hãy giữ mức vừa phải.</string>
-    <string name="audio_filter_unsupported">Thiết bị này không hỗ trợ hiệu ứng này</string>
+    <string name="audio_filter_unsupported">Không hỗ trợ</string>
     <string name="audio_filter_airpods_subtitle">Xử lý trên điện thoại, lưu riêng cho AirPods này. Lọc âm chồng với EQ 3 dải trong tai nghe nên hãy để mức nhẹ; không nâng codec AAC.</string>
     <string name="info_title">Thông tin</string>
     <string name="weather_title">Thời tiết</string>
@@ -931,6 +932,7 @@
     <string name="diag_telegram_saved_guide">Đã lưu %1$s vào Download/Pods. Trong cuộc trò chuyện @noname252513, bấm đính kèm và chọn tệp này.</string>
     <string name="eq_intensity">Độ mạnh EQ</string>
     <string name="eq_intensity_sub">Cao hơn sẽ nghe rõ hơn. Giảm xuống nếu tiếng bị méo.</string>
-    <string name="eq_status_music_session">Đang hoạt động trên phiên của app nhạc</string>
-    <string name="eq_status_global_only">Chỉ gắn được vào luồng toàn cục; app nhạc này có thể bỏ qua EQ. Hãy giữ Pods mở, phát lại nhạc hoặc thử app nhạc khác.</string>
+    <string name="eq_status_music_session">Đang hoạt động trên phiên app nhạc</string>
+    <string name="eq_status_global_only">Chỉ gắn luồng toàn cục</string>
+    <string name="eq_tap_more_filters">Ấn vào để hiển thị thêm bộ lọc</string>
 </resources>

@@ -35,6 +35,11 @@
     <uses-permission
         android:name="android.permission.MODIFY_AUDIO_ROUTING"
         tools:ignore="ProtectedPermissions" />
+    <!-- Đọc phiên nhạc thật để gắn EQ/lọc âm đúng luồng: chỉ cấp
+         được qua root/Shizuku/ADB, app thường bị ẩn danh mã phiên. -->
+    <uses-permission
+        android:name="android.permission.DUMP"
+        tools:ignore="ProtectedPermissions" />
 
     <uses-permission android:name="android.permission.BLUETOOTH" />
 

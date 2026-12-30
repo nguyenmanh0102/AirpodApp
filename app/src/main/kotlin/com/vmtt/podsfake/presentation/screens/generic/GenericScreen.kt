@@ -594,11 +594,26 @@ private fun GenericEqCard(
     }
 
     Column {
-        PodsGroupLabel("EQ")
+        // Ghi chú nằm sát ngay dưới chữ EQ, không phải dưới biểu đồ.
+        Text(
+            text = "EQ",
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = palette.textSecondary,
+            modifier = Modifier.padding(start = 16.dp),
+        )
+        Spacer(modifier = Modifier.height(3.dp))
+        Text(
+            text = tr(R.string.eq_tap_more_filters),
+            fontSize = 12.sp,
+            color = palette.textSecondary,
+            modifier = Modifier
+                .padding(start = 16.dp, bottom = 8.dp)
+                .clickable { showEqSheet = true },
+        )
         PodsCard {
             PodsToggleRow(
                 title = tr(R.string.ui_007de20196),
-                subtitle = tr(R.string.ui_343d2a4aac),
                 checked = eq.enabled,
                 icon = PodsIcons.EqSliders,
                 iconTint = PodsColors.Violet,
@@ -636,12 +651,6 @@ private fun GenericEqCard(
             ) {
                 EqGraph(interactive = false)
             }
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = tr(R.string.eq_tap_to_adjust),
-                fontSize = 12.sp,
-                color = palette.textSecondary,
-            )
         }
     }
 
@@ -669,23 +678,11 @@ private fun GenericEqCard(
                         viewModel.setEqIntensity(it.toInt())
                     },
                 )
-                Text(
-                    text = tr(R.string.eq_intensity_sub),
-                    fontSize = 12.sp,
-                    color = palette.textSecondary,
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = tr(R.string.ui_c2ccb27657),
-                    fontSize = 12.sp,
-                    color = palette.textSecondary,
-                )
                 Spacer(modifier = Modifier.height(14.dp))
                 PodsDivider()
                 Spacer(modifier = Modifier.height(10.dp))
                 AudioFilterSection(
                     eq = eq,
-                    subtitleRes = R.string.audio_filter_subtitle,
                     onChange = { effect, on, level ->
                         viewModel.setEqFx(effect, on, level)
                     },

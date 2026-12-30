@@ -756,6 +756,7 @@
     <string name="eq_preset_custom">Прыстасаваныя</string>
     <string name="eq_preset_library">Прадусталяваная бібліятэка</string>
     <string name="audio_filter_title">Аўдыёфільтр</string>
+    <string name="audio_filter_privilege_note">Works better if you enable Shizuku/root</string>
     <string name="audio_filter_subtitle">Рэальная апрацоўка сігналу на тэлефоне, захаваная для кожнай прылады. Выкарыстоўвайце толькі адзін узровень: выключыце эквалайзер фірмовай праграмы, пакуль ён уключаны.</string>
     <string name="audio_filter_bass">Ўзмацняльнік басоў</string>
     <string name="audio_filter_bass_sub">Паглыбляе нізкія частоты</string>
@@ -931,6 +932,7 @@
     <string name="diag_telegram_saved_guide">%1$s захаваны ў Download/Pods. У чаце @noname252513 націсніце прымацаваць і выберыце гэты файл.</string>
     <string name="eq_intensity">EQ strength</string>
     <string name="eq_intensity_sub">Higher is easier to hear. Lower it if the sound distorts.</string>
-    <string name="eq_status_music_session">Active on the music app session</string>
-    <string name="eq_status_global_only">Only attached to the global stream; this music app may bypass EQ. Keep Pods open, restart playback, or try another music app.</string>
+    <string name="eq_status_music_session">Active on the music app session (found automatically via root/Shizuku when available)</string>
+    <string name="eq_status_global_only">Only attached to the global stream; this music app may bypass the filter. Pods keeps searching for the real music session via root/Shizuku; keep music playing and toggle the filter once.</string>
+    <string name="eq_tap_more_filters">Tap to show more filters</string>
 </resources>
