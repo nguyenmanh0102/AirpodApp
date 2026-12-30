@@ -23,6 +23,7 @@ import android.annotation.SuppressLint
 import android.content.Intent
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
+import com.vmtt.podsfake.core.devices.AssistantLauncher
 import kotlinx.coroutines.flow.MutableStateFlow
 
 @SuppressLint("AccessibilityPolicy")
@@ -45,7 +46,16 @@ class PodsAccessibilityService: AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance.value = this
+        AssistantLauncher.fromAccessibility = ::launchAssistant
     }
+
+    private fun launchAssistant(): Boolean =
+        listOf(Intent.ACTION_VOICE_COMMAND, Intent.ACTION_ASSIST).any { action ->
+            runCatching {
+                startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }.onFailure { Log.w("PodsAssistant", "accessibility launch failed: $action", it) }
+                .isSuccess
+        }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         try {
@@ -63,6 +73,7 @@ class PodsAccessibilityService: AccessibilityService() {
 
     override fun onUnbind(intent: Intent?): Boolean {
         instance.value = null
+        AssistantLauncher.fromAccessibility = null
         isCameraOpen.value = false
         return super.onUnbind(intent)
     }

@@ -53,6 +53,12 @@ import kotlin.time.Duration.Companion.seconds
 
 private const val TAG = "AppleDevice"
 private const val ASSIST_TAG = "PodsAssistant"
+/** App gán khi dịch vụ Trợ năng đang chạy (được phép mở activity từ nền). */
+object AssistantLauncher {
+    @Volatile
+    var fromAccessibility: (() -> Boolean)? = null
+}
+
 private const val ACTION_LAUNCH_ASSISTANT = "com.vmtt.podsfake.LAUNCH_ASSISTANT"
 
 @SuppressLint("MissingPermission")
@@ -409,9 +415,15 @@ class AppleDevice(
                 }
             val overlay = Settings.canDrawOverlays(context)
             Log.i(ASSIST_TAG, "launchDigitalAssistant overlay=$overlay sdk=${Build.VERSION.SDK_INT}")
-            if (overlay && launchAssistantDirect()) return@launch
+            // Đường không cần root: hệ thống cho phép dịch vụ Trợ năng mở activity.
+            if (AssistantLauncher.fromAccessibility?.invoke() == true) return@launch
             if (launchAssistantViaRoot(handlers)) return@launch
-            if (launchAssistantViaFullScreenIntent()) return@launch
+            // startActivity bị chặn ngầm không ném lỗi, nên chỉ là đường dự phòng.
+            if (overlay && launchAssistantDirect()) return@launch
+            val screenOn = context.getSystemService(android.os.PowerManager::class.java)
+                ?.isInteractive == true
+            // Màn hình đang sáng thì thông báo toàn màn hình chỉ hiện dạng nổi.
+            if (!screenOn && launchAssistantViaFullScreenIntent()) return@launch
             if (launchAssistantViaPendingIntent()) return@launch
             runCatching {
                 context.sendBroadcast(

@@ -230,6 +230,7 @@ object GenericEqEngine {
         }
     }
     private val fxUnsupported = mutableSetOf<String>()
+    private val playbackSessions = mutableSetOf<Int>()
     private var globalAttachError: String? = null
 
     private val sessionReceiver = object : BroadcastReceiver() {
@@ -483,7 +484,9 @@ object GenericEqEngine {
         if (deviceConnected) {
             connectedKeys += mac
             activeMac = chooseActiveKey()
-            if (activeMac == mac) attachGlobal()
+            if (activeMac == mac && equalizers.isEmpty() && bassBoosts.isEmpty()) {
+                attachGlobal()
+            }
         }
         applyActiveOr(current)
         publish(current)
@@ -526,26 +529,25 @@ object GenericEqEngine {
     }
 
     private fun attachGlobal() {
-        if (!equalizers.containsKey(0)) {
-            runCatching { Equalizer(EFFECT_PRIORITY, 0) }
-                .onSuccess { eq ->
-                    equalizers[0] = eq
-                    Log.i(
-                        TAG,
-                        "global Equalizer attached, bands=${eq.numberOfBands}",
-                    )
-                }
-                .onFailure {
-                    globalAttachError = it.message
-                    Log.w(TAG, "global Equalizer unavailable", it)
-                }
-        }
-        // Lọc âm AirPods không cần EQ 10 dải: vẫn thử gắn năm hiệu
-        // ứng ngay cả khi Equalizer toàn cục bị máy chặn.
-        attachFx(0)
         discoverPlaybackSessions()
-        (announcedSessions + privilegedSessions).toList()
-            .forEach { attachSession(it) }
+        val real = announcedSessions + privilegedSessions + playbackSessions
+        real.forEach { attachSession(it) }
+        // Chỉ dùng phiên toàn cục khi chưa gắn được phiên nhạc thật,
+        // tránh hai lớp hiệu ứng chồng lên nhau.
+        if (real.none { it in equalizers || it in bassBoosts }) {
+            if (!equalizers.containsKey(0)) {
+                runCatching { Equalizer(EFFECT_PRIORITY, 0) }
+                    .onSuccess { eq ->
+                        equalizers[0] = eq
+                        Log.i(TAG, "global Equalizer attached, bands=${eq.numberOfBands}")
+                    }
+                    .onFailure {
+                        globalAttachError = it.message
+                        Log.w(TAG, "global Equalizer unavailable", it)
+                    }
+            }
+            attachFx(0)
+        }
         if (hasAttachedEffects()) globalAttachError = null
         discoverPrivilegedSessions()
     }
@@ -566,6 +568,7 @@ object GenericEqEngine {
                 ?.activePlaybackConfigurations
         }.getOrNull() ?: return
         var discovered = 0
+        val current = mutableSetOf<Int>()
         configs.forEach { config ->
             val sessionId = runCatching {
                 // Tên thật trong AOSP là getSessionId() (@SystemApi),
@@ -588,10 +591,15 @@ object GenericEqEngine {
                 field.isAccessible = true
                 (field.get(config) as? Number)?.toInt()
             }.getOrNull()
-            if (sessionId != null && sessionId > 0 &&
-                announcedSessions.add(sessionId)
-            ) {
-                discovered++
+            if (sessionId != null && sessionId > 0) {
+                current += sessionId
+                if (playbackSessions.add(sessionId)) discovered++
+            }
+        }
+        (playbackSessions - current).forEach { gone ->
+            playbackSessions -= gone
+            if (gone !in announcedSessions && gone !in privilegedSessions) {
+                releaseSession(gone)
             }
         }
         if (discovered > 0 && !playbackSessionProbeLogged) {
@@ -639,7 +647,9 @@ object GenericEqEngine {
                     val stale = privilegedSessions - found.toSet()
                     stale.forEach { sessionId ->
                         privilegedSessions -= sessionId
-                        if (sessionId !in announcedSessions) {
+                        if (sessionId !in announcedSessions &&
+                            sessionId !in playbackSessions
+                        ) {
                             releaseSession(sessionId)
                         }
                     }
@@ -686,6 +696,9 @@ object GenericEqEngine {
                 .onFailure { Log.w(TAG, "session Equalizer failed", it) }
         }
         attachFx(sessionId)
+        if (sessionId != 0 && (sessionId in equalizers || sessionId in bassBoosts)) {
+            releaseSession(0)
+        }
         val mac = activeMac ?: return
         applyToAll(readSaved(mac))
         publish(readSaved(mac))
@@ -934,9 +947,8 @@ object GenericEqEngine {
                     "level=${settings.fxDynamicsLevel}",
             )
         }
-        ensureDynamicsFallbackVisualizer()
-        dynamicsFallbackHandler.removeCallbacks(dynamicsFallbackTick)
-        dynamicsFallbackHandler.postDelayed(dynamicsFallbackTick, 140L)
+        // Không chỉnh gain liên tục theo nhạc: gây âm lượng phập phồng.
+        dynamicsFallbackGainMb = settings.fxDynamicsLevel * 5
     }
 
     private fun stopDynamicsFallback() {
@@ -1049,7 +1061,7 @@ object GenericEqEngine {
 
     private fun applyToAll(settings: GenericEqState) {
         val levels = normalizeLevels(settings.levelsMb, uiBands())
-        equalizers.values.forEach { eq ->
+        equalizers.forEach { (sessionId, eq) ->
             runCatching {
                 // Ánh xạ 10 dải giao diện xuống số dải phần cứng
                 // thật của máy bằng nội suy log tần số: mỗi dải hệ
@@ -1083,7 +1095,17 @@ object GenericEqEngine {
                         0
                     }
                     val level = (userLevel +
-                        fxCurveMb(freqHz, settings))
+                        fxCurveMb(
+                            freqHz,
+                            settings.copy(
+                                fxBassEnabled = settings.fxBassEnabled &&
+                                    bassBoosts[sessionId]?.strengthSupported != true,
+                                fxVirtualizerEnabled = settings.fxVirtualizerEnabled &&
+                                    virtualizers[sessionId]?.strengthSupported != true,
+                                fxLoudnessEnabled = settings.fxLoudnessEnabled &&
+                                    sessionId !in loudnessEnhancers,
+                            ),
+                        ))
                         .coerceIn(
                             maxOf(min, -EQ_SAFE_LIMIT_MB),
                             minOf(max, EQ_SAFE_LIMIT_MB),
@@ -1187,7 +1209,7 @@ object GenericEqEngine {
     }
 
     private fun musicSessionCount(): Int =
-        (announcedSessions + privilegedSessions).count { id ->
+        (announcedSessions + privilegedSessions + playbackSessions).count { id ->
             equalizers[id]?.let {
                 runCatching { it.enabled }.getOrDefault(false)
             } == true || bassBoosts[id]?.let {
