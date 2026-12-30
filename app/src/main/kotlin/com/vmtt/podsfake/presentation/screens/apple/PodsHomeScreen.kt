@@ -73,8 +73,6 @@ import com.vmtt.podsfake.presentation.design.PodsColors
 import com.vmtt.podsfake.presentation.design.PodsDivider
 import com.vmtt.podsfake.presentation.design.PodsGroupLabel
 import com.vmtt.podsfake.core.devices.AirPodsModel
-import com.vmtt.podsfake.presentation.design.FindDeviceGuide
-import com.vmtt.podsfake.presentation.design.PodsFindDeviceCard
 import com.vmtt.podsfake.presentation.design.PodsInfoCard
 import com.vmtt.podsfake.presentation.design.PodsLargeTitle
 import com.vmtt.podsfake.presentation.design.PodsNowPlayingCard
@@ -410,7 +408,6 @@ private fun PodsHomeTab(
     val settings = uiState.settings
     val metadata = uiState.metadata
     val spec = AirPodsSpecs.getSpec(metadata.model)
-    val baseCapabilities = spec.baseCapabilities
     // AACP session is the single source of truth. The BLE proximity
     // accessory state (state.state) can read Disconnected/Unknown while
     // battery and listening-mode data are already flowing over AACP,
@@ -418,6 +415,16 @@ private fun PodsHomeTab(
     val connected = uiState.connectionState == ConnectionState.CONNECTED
     val connecting = uiState.connectionState == ConnectionState.CONNECTING
     val nearby = uiState.connectionState == ConnectionState.AVAILABLE
+    // Chỉ hiện tính năng khi đã kết nối và đọc được đúng đời máy
+    // (đời UNKNOWN có đủ mọi khả năng nên không được dùng để hiện).
+    val baseCapabilities = if (connected && metadata.model != AirPodsModel.UNKNOWN) {
+        spec.baseCapabilities
+    } else {
+        emptySet()
+    }
+    val batteries = state.battery.filter {
+        connected && it.status != BatteryStatus.DISCONNECTED
+    }
     val statusLabel = when {
         connected -> tr(R.string.ui_970cd64407)
         connecting -> tr(R.string.ui_8b1052dc20)
@@ -563,23 +570,24 @@ private fun PodsHomeTab(
         }
 
         item(key = "info") {
-            PodsInfoCard(macAddress = macAddress, codecEnabled = connected) {
+            PodsInfoCard(
+                macAddress = macAddress,
+                codecEnabled = connected,
+                showBattery = batteries.isNotEmpty(),
+            ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceEvenly
                 ) {
-                    BatteryArc(
-                        label = tr(R.string.ui_750774b373),
-                        battery = state.battery.find { it.component == BatteryComponent.LEFT }
-                    )
-                    BatteryArc(
-                        label = tr(R.string.ui_42273c8f99),
-                        battery = state.battery.find { it.component == BatteryComponent.RIGHT }
-                    )
-                    BatteryArc(
-                        label = tr(R.string.ui_4042122a1b),
-                        battery = state.battery.find { it.component == BatteryComponent.CASE }
-                    )
+                    listOf(
+                        BatteryComponent.LEFT to R.string.ui_750774b373,
+                        BatteryComponent.RIGHT to R.string.ui_42273c8f99,
+                        BatteryComponent.CASE to R.string.ui_4042122a1b,
+                    ).forEach { (component, labelRes) ->
+                        batteries.find { it.component == component }?.let {
+                            BatteryArc(label = tr(labelRes), battery = it)
+                        }
+                    }
                 }
             }
         }
@@ -611,7 +619,7 @@ private fun PodsHomeTab(
         // Thẻ Điều khiển duy nhất: nhấn giữ hai tai và điều khiển
         // cuộc gọi gộp chung tại Trang chủ, tab Cài đặt không còn
         // thẻ Điều khiển trùng lặp.
-        item(key = "controls") {
+        if (connected) item(key = "controls") {
             Column {
                 PodsGroupLabel(tr(R.string.ui_745dd9fef8))
                 PodsCard {
@@ -656,7 +664,7 @@ private fun PodsHomeTab(
 
         // Đổi tên chỉ còn tại Trang chủ; nhịp tim, ghi âm và EQ đã
         // có tab/màn hình riêng nên không lặp lối tắt tại đây.
-        item(key = "device") {
+        if (connected) item(key = "device") {
             Column {
                 PodsGroupLabel(tr(R.string.ui_931c0088e1))
                 PodsCard {
@@ -715,8 +723,13 @@ private fun PodsAudioTab(
     val state = uiState.state
     val metadata = uiState.metadata
     val spec = AirPodsSpecs.getSpec(metadata.model)
-    val baseCapabilities = spec.baseCapabilities
-    val customEq = metadata.version3.isNotBlank() &&
+    val connected = uiState.connectionState == ConnectionState.CONNECTED
+    val baseCapabilities = if (connected && metadata.model != AirPodsModel.UNKNOWN) {
+        spec.baseCapabilities
+    } else {
+        emptySet()
+    }
+    val customEq = connected && metadata.version3.firstOrNull()?.isDigit() == true &&
         metadata.version3.first().digitToInt() >= 9
 
     LazyColumn(
@@ -789,7 +802,7 @@ private fun PodsAudioTab(
             Column {
                 PodsGroupLabel(tr(R.string.ui_cc88682f18))
                 PodsCard {
-                    if (!hearingAidEnabled && uiState.vendorIdHook) {
+                    if (connected && !hearingAidEnabled && uiState.vendorIdHook) {
                         PodsRow(
                             title = stringResource(R.string.customize_transparency_mode),
                             subtitle = tr(R.string.ui_41528fc302),
@@ -869,24 +882,6 @@ private fun PodsSettingsTab(
                 }
             }
         }
-        item(key = "find_device") {
-            PodsFindDeviceCard(
-                deviceName = metadata.name.ifBlank { null },
-                macAddress = macAddress,
-                isApple = true,
-                connected = uiState.connectionState == ConnectionState.CONNECTED,
-                guide = when (metadata.model) {
-                    AirPodsModel.AIRPODS_PRO_1,
-                    AirPodsModel.AIRPODS_PRO_2_LIGHTNING,
-                    AirPodsModel.AIRPODS_PRO_2_USBC,
-                    AirPodsModel.AIRPODS_PRO_3 -> FindDeviceGuide.AIRPODS_PRO
-                    AirPodsModel.AIRPODS_MAX_LIGHTNING,
-                    AirPodsModel.AIRPODS_MAX_USBC,
-                    AirPodsModel.AIRPODS_MAX_2 -> FindDeviceGuide.AIRPODS_MAX
-                    else -> FindDeviceGuide.AIRPODS
-                },
-            )
-        }
         item(key = "app") {
             PodsApplicationSettingsGroup(appSettingsViewModel)
         }
@@ -954,28 +949,54 @@ private fun PodsHealthTab(
             PodsLargeTitle(title = tr(R.string.ui_77e26a9a2c))
         }
         item(key = "health") {
-            PodsCard {
-                PodsRow(
-                    title = tr(R.string.ui_fe135b6bf5),
-                    icon = PodsIcons.HeartPulse,
-                    iconTint = PodsColors.PulsePink,
-                    value = uiState.state.currentHeartRate?.bpm?.let { "$it BPM" },
-                    onClick = navigateToHeartRate
+            val connected = uiState.connectionState == ConnectionState.CONNECTED
+            val model = uiState.metadata.model
+            val caps = if (connected && model != AirPodsModel.UNKNOWN) {
+                AirPodsSpecs.getSpec(model).baseCapabilities
+            } else {
+                emptySet()
+            }
+            val heart = BaseCapability.HRM in caps
+            val protection = BaseCapability.LOUD_SOUND_REDUCTION in caps ||
+                BaseCapability.PPE in caps
+            val aid = BaseCapability.HEARING_AID in caps
+            if (!heart && !protection && !aid) {
+                Text(
+                    text = if (connected) tr(R.string.health_unavailable)
+                        else tr(R.string.ui_1e98458304),
+                    fontSize = 14.sp,
+                    color = podsPalette().textSecondary,
                 )
-                PodsDivider()
-                PodsRow(
-                    title = tr(R.string.ui_bbd5d36aac),
-                    icon = PodsIcons.EarShield,
-                    iconTint = PodsColors.Success,
-                    onClick = navigateToHearingProtection
-                )
-                PodsDivider()
-                PodsRow(
-                    title = tr(R.string.ui_266aed4723),
-                    icon = PodsIcons.Ear,
-                    iconTint = PodsColors.MiuixBlue,
-                    onClick = navigateToHearingAid
-                )
+            } else {
+                PodsCard {
+                    if (heart) {
+                        PodsRow(
+                            title = tr(R.string.ui_fe135b6bf5),
+                            icon = PodsIcons.HeartPulse,
+                            iconTint = PodsColors.PulsePink,
+                            value = uiState.state.currentHeartRate?.bpm?.let { "$it BPM" },
+                            onClick = navigateToHeartRate
+                        )
+                    }
+                    if (protection) {
+                        if (heart) PodsDivider()
+                        PodsRow(
+                            title = tr(R.string.ui_bbd5d36aac),
+                            icon = PodsIcons.EarShield,
+                            iconTint = PodsColors.Success,
+                            onClick = navigateToHearingProtection
+                        )
+                    }
+                    if (aid) {
+                        if (heart || protection) PodsDivider()
+                        PodsRow(
+                            title = tr(R.string.ui_266aed4723),
+                            icon = PodsIcons.Ear,
+                            iconTint = PodsColors.MiuixBlue,
+                            onClick = navigateToHearingAid
+                        )
+                    }
+                }
             }
         }
     }

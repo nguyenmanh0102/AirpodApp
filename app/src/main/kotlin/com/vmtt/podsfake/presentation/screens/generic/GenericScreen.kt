@@ -386,6 +386,7 @@ private fun GenericHomeTab(
             PodsInfoCard(
                 macAddress = null,
                 codecOverride = uiState.codec,
+                showBattery = state.batteryLevel != null,
             ) {
                     val level = state.batteryLevel
                     if (level != null) {
@@ -448,13 +449,6 @@ private fun GenericHomeTab(
                                     ),
                             )
                         }
-                    } else {
-                        PodsRow(
-                            title = tr(R.string.ui_fde3ec6381, kind.label),
-                            subtitle = tr(R.string.ui_071b62a693, kind.label.lowercase()),
-                            icon = PodsIcons.Battery,
-                            iconTint = PodsColors.TextSecondary,
-                        )
                     }
             }
         }
@@ -464,84 +458,8 @@ private fun GenericHomeTab(
         }
 
 
-        item(key = "eq") {
+        if (connected) item(key = "eq") {
             GenericEqCard(uiState = uiState, viewModel = viewModel)
-        }
-
-        item(key = "connection") {
-            Column {
-                PodsGroupLabel(tr(R.string.ui_62b5a5f252))
-                PodsCard {
-                    PodsRow(
-                        title = tr(R.string.ui_c811722742),
-                        subtitle = tr(R.string.ui_886282f077),
-                        icon = PodsIcons.SoundWave,
-                        iconTint = PodsColors.ElectricBlue,
-                        value = if (state.a2dpConnected) tr(R.string.ui_5c4300f96b) else tr(R.string.ui_a6c7297d30),
-                    )
-                    if (isHeadphones) {
-                        PodsDivider()
-                        PodsRow(
-                            title = tr(R.string.ui_cf3a4ec7fd),
-                            subtitle = tr(R.string.ui_51c187cff0),
-                            icon = PodsIcons.Phone,
-                            iconTint = PodsColors.Success,
-                            value = if (state.headsetConnected) {
-                                tr(R.string.ui_5c4300f96b)
-                            } else {
-                                tr(R.string.ui_a6c7297d30)
-                            },
-                        )
-                    }
-                    PodsDivider()
-                    val codec = uiState.codec
-                    PodsRow(
-                        title = tr(R.string.ui_083b280b2e),
-                        subtitle = if (codec?.readable == true) {
-                            val params = listOfNotNull(
-                                codec.sampleRateLabel,
-                                codec.bitsLabel,
-                                codec.channelLabel,
-                            ).joinToString(" · ").ifBlank {
-                                tr(R.string.ui_a9d252ec46)
-                            }
-                            params + (codec.source?.let { tr(R.string.ui_c3b025125e, it) } ?: "")
-                        } else {
-                            codec?.failureDetail
-                                ?: tr(R.string.ui_e7f9036c22)
-                        },
-                        icon = PodsIcons.MusicNote,
-                        iconTint = PodsColors.Violet,
-                        value = if (codec?.readable == true) {
-                            codec.codecName
-                        } else {
-                            "—"
-                        },
-                    )
-                }
-            }
-        }
-
-        item(key = "vendor") {
-            Column {
-                PodsGroupLabel(tr(R.string.ui_1f5ea26c0a))
-                PodsCard {
-                    PodsRow(
-                        title = if (isHeadphones) {
-                            tr(R.string.ui_31a7428adb)
-                        } else {
-                            tr(R.string.ui_526adc76ec)
-                        },
-                        subtitle = tr(R.string.ui_b0427a0c78),
-                        icon = if (isHeadphones) {
-                            PodsIcons.EarShield
-                        } else {
-                            PodsIcons.EqSliders
-                        },
-                        iconTint = PodsColors.Violet,
-                    )
-                }
-            }
         }
 
         item(key = "bottom") { Spacer(modifier = Modifier.height(10.dp)) }
@@ -1068,19 +986,6 @@ private fun GenericSettingsTab(
                     )
                 }
             }
-        }
-        item(key = "find_device") {
-            PodsFindDeviceCard(
-                deviceName = metadata.name.ifBlank { null },
-                macAddress = null,
-                isApple = false,
-                connected = connected,
-                guide = if (kind == GenericDeviceKind.HEADPHONES) {
-                    FindDeviceGuide.HEADPHONES
-                } else {
-                    FindDeviceGuide.SPEAKER
-                },
-            )
         }
         item(key = "app") {
             PodsApplicationSettingsGroup(appSettingsViewModel)

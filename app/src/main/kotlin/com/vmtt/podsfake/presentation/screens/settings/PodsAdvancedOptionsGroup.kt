@@ -12,6 +12,7 @@ package com.vmtt.podsfake.presentation.screens.settings
 import com.vmtt.podsfake.i18n.tr
 
 import android.content.Intent
+import com.vmtt.podsfake.utils.AudioCodecQuality
 import android.net.Uri
 import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
@@ -144,7 +145,6 @@ fun PodsAdvancedOptionsGroup() {
             if (sheet in setOf(
                     AdvancedSheet.STATUS,
                     AdvancedSheet.GRANT,
-                    AdvancedSheet.CODEC,
                     AdvancedSheet.SYSTEM_UI,
                     AdvancedSheet.MODULE
                 )
@@ -175,6 +175,17 @@ fun PodsAdvancedOptionsGroup() {
                 iconTint = PodsColors.Accent,
                 value = "›",
                 onClick = { openSheet(AdvancedSheet.LOG) }
+            )
+
+            PodsDivider()
+            // Codec hiện ở mọi mức: đường trực tiếp không cần đặc quyền.
+            PodsRow(
+                title = tr(R.string.adv_codec_attempt),
+                subtitle = tr(R.string.adv_codec_sub),
+                icon = PodsIcons.SoundWave,
+                iconTint = PodsColors.Accent,
+                value = "›",
+                onClick = { openSheet(AdvancedSheet.CODEC) }
             )
 
             // Chỉ khi đã phát hiện ADB/Shizuku/root thật mới hiện
@@ -208,15 +219,6 @@ fun PodsAdvancedOptionsGroup() {
                         iconTint = PodsColors.Violet,
                         value = "›",
                         onClick = { openSheet(AdvancedSheet.GRANT) }
-                    )
-                    PodsDivider()
-                    PodsRow(
-                        title = tr(R.string.adv_codec_attempt),
-                        subtitle = tr(R.string.adv_codec_sub),
-                        icon = PodsIcons.SoundWave,
-                        iconTint = PodsColors.Accent,
-                        value = "›",
-                        onClick = { openSheet(AdvancedSheet.CODEC) }
                     )
                     PodsDivider()
                     PodsRow(
@@ -482,15 +484,40 @@ fun PodsAdvancedOptionsGroup() {
             }
         }
 
-        AdvancedSheet.CODEC -> if (privileged) AdvancedPopup(
+        AdvancedSheet.CODEC -> AdvancedPopup(
             onDismiss = { sheet = null }
         ) {
+            var codec by remember { mutableStateOf<AudioCodecQuality.CodecInfo?>(null) }
+            var message by remember { mutableStateOf<String?>(null) }
+            var working by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) {
+                codec = AudioCodecQuality.readCodec(context, null)
+            }
             PodsRow(
-                title = tr(R.string.adv_codec_attempt),
-                subtitle = tr(R.string.adv_codec_sub),
+                title = tr(R.string.system_codec),
+                subtitle = codec?.failureDetail ?: codec?.source,
                 icon = PodsIcons.SoundWave,
-                iconTint = PodsColors.Accent
+                iconTint = PodsColors.Accent,
+                value = codec?.takeIf { it.readable }?.codecName ?: "—"
             )
+            PodsDivider()
+            PodsPrimaryButton(
+                text = if (working) "…" else tr(R.string.adv_codec_attempt),
+                enabled = !working,
+                onClick = {
+                    working = true
+                    coroutineScope.launch {
+                        val result = AudioCodecQuality.requestAacPriority(context, null)
+                        codec = result.codec
+                        message = result.message
+                        working = false
+                    }
+                }
+            )
+            message?.let {
+                PodsDivider()
+                PodsRow(title = tr(R.string.adv_codec_attempt), subtitle = it)
+            }
         }
 
         AdvancedSheet.SYSTEM_UI -> if (privileged) AdvancedPopup(

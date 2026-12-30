@@ -156,6 +156,7 @@ object AudioCodecQuality {
         context: Context,
         mac: String?
     ): Pair<CodecInfo?, String> {
+        if (!moduleActive()) return null to ""
         val intent = awaitResult(context, OP_QUERY, mac, timeoutMs = 3000)
             ?: return null to
                 tr(R.string.ui_6281fc52cb)
@@ -181,7 +182,11 @@ object AudioCodecQuality {
         if (viaPrivileged?.readable == true) return viaPrivileged
         return CodecInfo(
             readable = false,
-            failureDetail = tr(R.string.ui_b634f16672, moduleReason, privilegedReason)
+            failureDetail = if (moduleActive()) {
+                tr(R.string.ui_b634f16672, moduleReason, privilegedReason)
+            } else {
+                privilegedReason
+            }
         )
     }
 
@@ -233,28 +238,30 @@ object AudioCodecQuality {
             attempts += tr(R.string.ui_531f482162, directMessage)
         }
 
-        // 2) Module Vector trong tiến trình Bluetooth.
-        val intent = awaitResult(context, OP_SET_AAC, mac, timeoutMs = 7000)
-        if (intent == null) {
-            attempts += tr(R.string.ui_f078a83fc0)
-        } else {
-            val moduleOk = intent.getBooleanExtra(EXTRA_SUCCESS, false)
-            val moduleMessage = intent.getStringExtra(EXTRA_MESSAGE).orEmpty()
-            val moduleCodec = codecFromIntent(intent)
-            Log.i(TAG, "set AAC via module ok=$moduleOk: $moduleMessage")
-        PodsDiagnostics.log("Codec", "Set AAC via module ok=$moduleOk")
-            if (moduleOk && moduleCodec?.isAac == true) {
-                return SetAacResult(
-                    success = true,
-                    codec = moduleCodec.copy(source = "module Vector"),
-                    message = tr(R.string.ui_fc7f894b21)
-                )
-            }
-            if (moduleOk) {
-                confirmAfterAccept("module Vector", moduleMessage)
-                    ?.let { return it }
+        if (moduleActive()) {
+            // 2) Module Vector trong tiến trình Bluetooth.
+            val intent = awaitResult(context, OP_SET_AAC, mac, timeoutMs = 7000)
+            if (intent == null) {
+                attempts += tr(R.string.ui_f078a83fc0)
             } else {
-                attempts += "Module Vector: ${moduleMessage.ifBlank { tr(R.string.ui_3394c745e7) }}"
+                val moduleOk = intent.getBooleanExtra(EXTRA_SUCCESS, false)
+                val moduleMessage = intent.getStringExtra(EXTRA_MESSAGE).orEmpty()
+                val moduleCodec = codecFromIntent(intent)
+                Log.i(TAG, "set AAC via module ok=$moduleOk: $moduleMessage")
+            PodsDiagnostics.log("Codec", "Set AAC via module ok=$moduleOk")
+                if (moduleOk && moduleCodec?.isAac == true) {
+                    return SetAacResult(
+                        success = true,
+                        codec = moduleCodec.copy(source = "module Vector"),
+                        message = tr(R.string.ui_fc7f894b21)
+                    )
+                }
+                if (moduleOk) {
+                    confirmAfterAccept("module Vector", moduleMessage)
+                        ?.let { return it }
+                } else {
+                    attempts += "Module Vector: ${moduleMessage.ifBlank { tr(R.string.ui_3394c745e7) }}"
+                }
             }
         }
 
@@ -278,6 +285,10 @@ object AudioCodecQuality {
                 tr(R.string.ui_8fcaa3505d)
         )
     }
+
+    /** Module chỉ có trên máy root; không có thì không thử, không nhắc. */
+    private fun moduleActive(): Boolean =
+        XposedState.isAvailable && XposedState.bluetoothScopeEnabled
 
     /** Thử ghi ưu tiên AAC ngay trong tiến trình app qua API ẩn. */
     private suspend fun trySetAacDirect(

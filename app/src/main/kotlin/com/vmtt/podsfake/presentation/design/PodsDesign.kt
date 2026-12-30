@@ -120,10 +120,10 @@ enum class PodsGlassPreset(
 ) {
     LOGO(
         R.string.ui_308793c3e8,
-        listOf(Color(0xFFF7F8FA), Color(0xFFE9EDF3), Color(0xFFDCE4EE)),
+        listOf(Color(0xFFF2F2F7), Color(0xFFF2F2F7), Color(0xFFEAF0F9)),
         listOf(Color(0xFF101216), Color(0xFF171B22), Color(0xFF1D232E)),
-        listOf(Color(0xFF9DB8D2), Color(0xFFB8C4D6), Color(0xFFD6DEE8)),
-        listOf(Color(0xFF4A7FB5), Color(0xFF6E93B8))
+        listOf(Color(0xFF8EC5FF), Color(0xFFC7B8FF), Color(0xFFBFE9FF)),
+        listOf(Color(0xFF007AFF), Color(0xFF2E9BFF))
     ),
     SUNSET(
         R.string.ui_28420d02c8,
@@ -160,7 +160,7 @@ enum class PodsGlassTint(private val labelRes: Int) {
 
 /** Màu nhấn Miuix, dùng tiết chế cho công tắc/nút/viên đang chọn. */
 enum class PodsMiuixAccent(private val labelRes: Int, val color: Color) {
-    BLUE(R.string.ui_4827370b0e, Color(0xFF3482FF)),
+    BLUE(R.string.ui_4827370b0e, Color(0xFF007AFF)),
     TEAL(R.string.ui_b8cbaa2e3b, Color(0xFF2F8F83)),
     VIOLET(R.string.ui_b65f6a401a, Color(0xFF7B7FA6)),
     ROSE(R.string.ui_c47b2eda04, Color(0xFFC46A86)),
@@ -210,6 +210,7 @@ object PodsUiStyleStore {
     private const val KEY_MIUIX_TITLE = "miuix_title_sp"
     private const val KEY_MIUIX_CARD = "miuix_card_style"
     private const val KEY_HAPTICS = "haptics_enabled"
+    private const val KEY_IOS_LOOK = "ios_look_v1"
 
     const val DEFAULT_CORNER_DP = 28f
     const val MIN_CORNER_DP = 8f
@@ -222,11 +223,11 @@ object PodsUiStyleStore {
     const val DEFAULT_MIUIX_CORNER_DP = 24f
     const val DEFAULT_MIUIX_TITLE_SP = 30f
 
-    var style by mutableStateOf(PodsUiStyle.MIUIX)
+    var style by mutableStateOf(PodsUiStyle.LIQUID_GLASS)
         private set
 
-    /** Mặc định Theo hệ thống; lựa chọn đã lưu của người dùng vẫn giữ nguyên. */
-    var darkMode by mutableStateOf(PodsDarkMode.SYSTEM)
+    /** Mặc định Sáng; lựa chọn đã lưu của người dùng vẫn giữ nguyên. */
+    var darkMode by mutableStateOf(PodsDarkMode.LIGHT)
         private set
 
     var glassPreset by mutableStateOf(PodsGlassPreset.LOGO)
@@ -273,9 +274,20 @@ object PodsUiStyleStore {
         if (initialized) return
         initialized = true
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        // Chuyển một lần sang giao diện sáng kiểu iOS; sau đó người
+        // dùng vẫn đổi lại được trong Cài đặt.
+        if (!prefs.getBoolean(KEY_IOS_LOOK, false)) {
+            prefs.edit()
+                .putString(KEY_STYLE, PodsUiStyle.LIQUID_GLASS.name)
+                .putString(KEY_DARK_MODE, PodsDarkMode.LIGHT.name)
+                .putString(KEY_PRESET, PodsGlassPreset.LOGO.name)
+                .putString(KEY_GLASS_TINT, PodsGlassTint.CLEAR.name)
+                .putBoolean(KEY_IOS_LOOK, true)
+                .apply()
+        }
         style = PodsUiStyle.entries.firstOrNull {
             it.name == prefs.getString(KEY_STYLE, null)
-        } ?: PodsUiStyle.MIUIX
+        } ?: PodsUiStyle.LIQUID_GLASS
         glassPreset = PodsGlassPreset.entries.firstOrNull {
             it.name == prefs.getString(KEY_PRESET, null)
         } ?: PodsGlassPreset.LOGO
@@ -285,7 +297,7 @@ object PodsUiStyleStore {
             .coerceIn(0f, MAX_EDGE)
         darkMode = PodsDarkMode.entries.firstOrNull {
             it.name == prefs.getString(KEY_DARK_MODE, null)
-        } ?: PodsDarkMode.SYSTEM
+        } ?: PodsDarkMode.LIGHT
         glassTint = PodsGlassTint.entries.firstOrNull {
             it.name == prefs.getString(KEY_GLASS_TINT, null)
         } ?: PodsGlassTint.CLEAR
@@ -479,20 +491,20 @@ val LocalPodsHazeInput = compositionLocalOf<HazeInput?> { null }
 
 object PodsColors {
     // Bảng màu Miuix/HyperOS
-    val Background = Color(0xFFF2F2F5)
+    val Background = Color(0xFFF2F2F7)
     val CardWhite = Color(0xFFFFFFFF)
-    val TextPrimary = Color(0xFF1A1A1E)
-    val TextSecondary = Color(0xFF8A8A93)
-    val Divider = Color(0x14000000)
-    val MiuixBlue = Color(0xFF3482FF)
-    val SwitchOffTrack = Color(0xFFE4E4EA)
+    val TextPrimary = Color(0xFF000000)
+    val TextSecondary = Color(0xFF8A8A8E)
+    val Divider = Color(0x2E3C3C43)
+    val MiuixBlue = Color(0xFF007AFF)
+    val SwitchOffTrack = Color(0xFFE9E9EA)
 
     // Màu chức năng đã hạ độ rực để toàn app trung tính, tinh tế.
-    val ElectricBlue = Color(0xFF4A7FB5)
-    val Violet = Color(0xFF7B7FA6)
-    val PulsePink = Color(0xFFC46A86)
-    val Success = Color(0xFF3D9A62)
-    val Danger = Color(0xFFD94A42)
+    val ElectricBlue = Color(0xFF007AFF)
+    val Violet = Color(0xFF5856D6)
+    val PulsePink = Color(0xFFFF2D55)
+    val Success = Color(0xFF34C759)
+    val Danger = Color(0xFFFF3B30)
     val HeroDark = Color(0xFF171A20)
 
     /** Màu nhấn duy nhất của phong cách đang chọn. */
@@ -555,7 +567,10 @@ fun podsPalette(): PodsPalette {
             PodsGlassTint.CLEAR -> baseAlpha
             PodsGlassTint.FROSTED -> baseAlpha + 0.13f
             PodsGlassTint.DARK -> baseAlpha + 0.20f
-        }.coerceIn(0.03f, 0.48f)
+        }.coerceIn(0.03f, 0.48f).let {
+            // Nền sáng cần lớp trắng dày, nếu không thẻ chìm vào nền.
+            if (darkGlass) it else (it + 0.56f).coerceAtMost(0.92f)
+        }
         val tintColor = if (tint == PodsGlassTint.DARK) {
             Color(0xFF111318)
         } else {
@@ -583,10 +598,14 @@ fun podsPalette(): PodsPalette {
                 alpha = ((if (darkGlass) 0.30f else 0.62f) *
                     PodsUiStyleStore.glassEdgeBrightness).coerceIn(0f, 0.92f)
             ),
-            pillTrack = tintColor.copy(alpha = (cardAlpha + 0.05f).coerceAtMost(0.52f)),
-            tabBarColor = tintColor.copy(alpha = (cardAlpha + 0.04f).coerceAtMost(0.50f)),
+            pillTrack = if (darkGlass) {
+                tintColor.copy(alpha = (cardAlpha + 0.05f).coerceAtMost(0.52f))
+            } else {
+                Color(0x1F767680)
+            },
+            tabBarColor = tintColor.copy(alpha = (cardAlpha + 0.04f).coerceAtMost(if (darkGlass) 0.50f else 0.82f)),
             arcTrack = foreground.copy(alpha = if (darkGlass) 0.16f else 0.12f),
-            switchCheckedTrack = PodsColors.Accent,
+            switchCheckedTrack = PodsColors.Success,
             switchOffTrack = foreground.copy(alpha = if (darkGlass) 0.22f else 0.16f)
         )
     } else if (dark) {
@@ -612,7 +631,7 @@ fun podsPalette(): PodsPalette {
             pillTrack = Color(0xFF2A2A32),
             tabBarColor = Color(0xFF1C1C22),
             arcTrack = Color(0xFF33333C),
-            switchCheckedTrack = PodsColors.Accent,
+            switchCheckedTrack = PodsColors.Success,
             switchOffTrack = Color(0xFF3A3A44)
         )
     } else {
@@ -633,10 +652,10 @@ fun podsPalette(): PodsPalette {
             cardBorder = if (PodsUiStyleStore.miuixCardStyle ==
                 PodsMiuixCardStyle.OUTLINED
             ) Color(0xFFD8D8E0) else Color.Transparent,
-            pillTrack = Color(0xFFF0F0F5),
+            pillTrack = Color(0xFFEFEFF0),
             tabBarColor = PodsColors.CardWhite,
             arcTrack = Color(0xFFE9E9F0),
-            switchCheckedTrack = PodsColors.Accent,
+            switchCheckedTrack = PodsColors.Success,
             switchOffTrack = PodsColors.SwitchOffTrack
         )
     }
@@ -1069,6 +1088,7 @@ fun PodsRow(
                 } else Modifier
             )
             .clip(RoundedCornerShape(14.dp))
+            .liquidRipple(pressSource, palette.textPrimary)
             .then(
                 if (onClick != null) {
                     Modifier.clickable(
@@ -2013,6 +2033,7 @@ fun PodsChoiceRow(
 ) {
     val palette = podsPalette()
     val (pressSource, press) = rememberLiquidGlassPress()
+    val haptics = rememberPodsHaptics()
     val corner = podsCornerDp(scale = 0.62f, miuixDp = 18f)
     Row(
         modifier = Modifier
@@ -2044,7 +2065,8 @@ fun PodsChoiceRow(
                 interactionSource = pressSource,
                 indication = if (palette.isGlass) null else LocalIndication.current,
                 enabled = enabled
-            ) { onClick() }
+            ) { haptics(PodsHaptic.DROP); onClick() }
+            .liquidRipple(pressSource, if (selected) Color.White else palette.textPrimary)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -2136,7 +2158,7 @@ fun PodsPrimaryButton(
                 indication = if (palette.isGlass) null else LocalIndication.current,
                 enabled = enabled
             ) {
-                haptics(PodsHaptic.CLICK)
+                haptics(PodsHaptic.DROP)
                 onClick()
             },
         contentAlignment = Alignment.Center
@@ -2162,6 +2184,7 @@ fun PodsPrimaryButton(
                         listOf(palette.pillTrack, palette.pillTrack)
                     )
                 )
+                .liquidRipple(pressSource, Color.White)
         )
         Text(
             text = text,

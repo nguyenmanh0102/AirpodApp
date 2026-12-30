@@ -1,5 +1,8 @@
 package com.vmtt.podsfake.repository
 
+import com.vmtt.podsfake.data.app.DesignSystem
+import com.vmtt.podsfake.data.app.FontFamilyOption
+import com.vmtt.podsfake.data.app.IconStyle
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -33,7 +36,7 @@ class AppDataRepository(
 
     init {
         scope.launch {
-            _settings.value = settingsDao.get() ?: AppSettingsEntity()
+            _settings.value = (settingsDao.get() ?: AppSettingsEntity()).withFixedLook()
             _state.value = stateDao.get() ?: AppStateEntity()
             initialized.complete(Unit)
         }
@@ -42,7 +45,7 @@ class AppDataRepository(
     fun updateSettings(
         transform: (AppSettingsEntity) -> AppSettingsEntity
     ) {
-        val newSettings = transform(_settings.value)
+        val newSettings = transform(_settings.value).withFixedLook()
 
         _settings.value = newSettings
 
@@ -61,6 +64,19 @@ class AppDataRepository(
         scope.launch {
             stateDao.upsert(newState)
         }
+    }
+
+    // Hệ thiết kế, biểu tượng, phông và màu không còn là tùy chọn:
+    // đưa giá trị đã lưu trước đây về mặc định để không ai bị kẹt.
+    private fun AppSettingsEntity.withFixedLook() = AppSettingsEntity().let { base ->
+        copy(
+            designSystem = DesignSystem.Apple,
+            iconStyle = IconStyle.Apple,
+            fontSettings = base.fontSettings.copy(
+                fontFamilyOption = FontFamilyOption.Inter,
+            ),
+            colorStyle = base.colorStyle,
+        )
     }
 
     fun resetAppSettings() {

@@ -813,7 +813,7 @@
     <string name="adv_module_loaded">Đã nạp vào Bluetooth</string>
     <string name="adv_module_not_loaded">Chưa nạp vào Bluetooth</string>
     <string name="adv_codec_attempt">Đọc/ghi codec cố gắng tối đa</string>
-    <string name="adv_codec_sub">Thử trong tab Âm thanh; chỉ báo thành công khi đọc lại thấy AAC</string>
+    <string name="adv_codec_sub">Đọc codec hiện tại và yêu cầu AAC; chỉ báo thành công khi đọc lại thấy AAC</string>
     <string name="adv_recheck">Kiểm tra lại</string>
     <string name="adv_status_sub">Tự kiểm tra khi mở Cài đặt và khi quay lại app</string>
     <string name="find_title">Tìm thiết bị</string>
@@ -935,4 +935,5 @@
     <string name="eq_status_music_session">Đang hoạt động trên phiên app nhạc</string>
     <string name="eq_status_global_only">Chỉ gắn luồng toàn cục</string>
     <string name="eq_tap_more_filters">Ấn vào để hiển thị thêm bộ lọc</string>
+    <string name="health_unavailable">Thiết bị này không có tính năng sức khỏe.</string>
 </resources>

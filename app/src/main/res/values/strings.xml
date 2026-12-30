@@ -813,7 +813,7 @@
     <string name="adv_module_loaded">Loaded into Bluetooth</string>
     <string name="adv_module_not_loaded">Not loaded into Bluetooth</string>
     <string name="adv_codec_attempt">Best-effort codec read/write</string>
-    <string name="adv_codec_sub">Try it in the Audio tab; success is reported only when AAC is read back</string>
+    <string name="adv_codec_sub">Reads the current codec and asks for AAC; success only when AAC is read back</string>
     <string name="adv_recheck">Check again</string>
     <string name="adv_status_sub">Checked automatically when opening Settings and returning to the app</string>
     <string name="find_title">Find device</string>
@@ -935,4 +935,5 @@
     <string name="eq_status_music_session">Active on music app session</string>
     <string name="eq_status_global_only">Global stream only</string>
     <string name="eq_tap_more_filters">Tap to show more filters</string>
+    <string name="health_unavailable">This device does not report any health features.</string>
 </resources>

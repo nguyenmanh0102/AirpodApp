@@ -20,9 +20,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.vmtt.podsfake.R
-import com.vmtt.podsfake.presentation.design.FindDeviceGuide
 import com.vmtt.podsfake.presentation.design.PodsDeepScaffold
-import com.vmtt.podsfake.presentation.design.PodsFindDeviceCard
 import com.vmtt.podsfake.presentation.viewmodel.AppSettingsViewModel
 
 @Composable
@@ -41,16 +39,7 @@ fun AppSettingsScreen(
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            item(key = "find_device") {
-                PodsFindDeviceCard(
-                    deviceName = null,
-                    macAddress = null,
-                    isApple = true,
-                    connected = false,
-                    guide = FindDeviceGuide.AIRPODS,
-                )
-            }
-            item(key = "app") {
+                item(key = "app") {
                 PodsApplicationSettingsGroup(viewModel)
             }
             item(key = "advanced") {

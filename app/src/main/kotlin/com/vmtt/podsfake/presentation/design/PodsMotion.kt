@@ -73,7 +73,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** Mức rung phản hồi, từ nhẹ tới rõ. */
-enum class PodsHaptic { TICK, CLICK, CONFIRM }
+enum class PodsHaptic { TICK, CLICK, CONFIRM, DROP }
 
 /**
  * Rung phản hồi thật qua Vibrator: dùng primitive của máy khi hỗ
@@ -99,17 +99,33 @@ fun rememberPodsHaptics(): (PodsHaptic) -> Unit {
                                 as? Vibrator
                         }
                     if (vibrator?.hasVibrator() == true) {
+                        // DROP: gõ gọn rồi một nhịp rất nhẹ trễ 45ms, như
+                        // giọt nước chạm mặt rồi nảy lại.
+                        if (kind == PodsHaptic.DROP &&
+                            vibrator.areAllPrimitivesSupported(
+                                VibrationEffect.Composition.PRIMITIVE_CLICK,
+                                VibrationEffect.Composition.PRIMITIVE_LOW_TICK,
+                            )
+                        ) {
+                            vibrator.vibrate(
+                                VibrationEffect.startComposition()
+                                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.55f)
+                                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.5f, 45)
+                                    .compose()
+                            )
+                            return@runCatching
+                        }
                         val primitive = when (kind) {
                             PodsHaptic.TICK ->
                                 VibrationEffect.Composition.PRIMITIVE_TICK
-                            PodsHaptic.CLICK ->
+                            PodsHaptic.CLICK, PodsHaptic.DROP ->
                                 VibrationEffect.Composition.PRIMITIVE_CLICK
                             PodsHaptic.CONFIRM ->
                                 VibrationEffect.Composition.PRIMITIVE_LOW_TICK
                         }
                         val scale = when (kind) {
                             PodsHaptic.TICK -> 0.45f
-                            PodsHaptic.CLICK -> 0.7f
+                            PodsHaptic.CLICK, PodsHaptic.DROP -> 0.7f
                             PodsHaptic.CONFIRM -> 0.9f
                         }
                         if (vibrator.areAllPrimitivesSupported(primitive)) {
@@ -121,7 +137,7 @@ fun rememberPodsHaptics(): (PodsHaptic) -> Unit {
                         } else {
                             val ms = when (kind) {
                                 PodsHaptic.TICK -> 8L
-                                PodsHaptic.CLICK -> 14L
+                                PodsHaptic.CLICK, PodsHaptic.DROP -> 14L
                                 PodsHaptic.CONFIRM -> 22L
                             }
                             vibrator.vibrate(
@@ -197,7 +213,7 @@ fun PodsLiquidTabBar(
     }
     val stretch by animateFloatAsState(
         targetValue = stretchTarget,
-        animationSpec = spring(dampingRatio = 0.55f, stiffness = 520f),
+        animationSpec = spring(dampingRatio = 0.34f, stiffness = 430f),
         label = "dropletStretch"
     )
     val pressAmount by animateFloatAsState(
@@ -309,7 +325,7 @@ fun PodsLiquidTabBar(
                             pressed = false
                             dragVelocity = 0f
                             dragPosition = null
-                            haptics(PodsHaptic.CLICK)
+                            haptics(PodsHaptic.DROP)
                             onSelect(chosen)
                         }
                     }
@@ -324,9 +340,11 @@ fun PodsLiquidTabBar(
                     .fillMaxHeight()
                     .padding(horizontal = 2.dp, vertical = 2.dp)
                     .graphicsLayer {
-                        scaleX = stretch
-                        scaleY = (1f - (stretch - 1f) * 0.42f) *
-                            (1f - pressAmount * 0.05f)
+                        // Giữ "thể tích": giãn ngang thì dẹt dọc; ấn vào
+                        // giọt phồng lên khỏi thanh như kính iOS.
+                        scaleX = stretch * (1f + pressAmount * 0.08f)
+                        scaleY = (1f - (stretch - 1f) * 0.55f) *
+                            (1f + pressAmount * 0.12f)
                         transformOrigin = TransformOrigin(0.5f, 0.5f)
                     }
                     .then(
@@ -366,7 +384,17 @@ fun PodsLiquidTabBar(
                     )
                     .then(
                         if (palette.isGlass) {
-                            Modifier.border(0.7.dp, palette.cardBorder, pillShape)
+                            Modifier
+                                .background(
+                                    // Vệt phản quang trên đỉnh giọt nước.
+                                    Brush.verticalGradient(
+                                        0f to Color.White.copy(alpha = 0.55f),
+                                        0.38f to Color.Transparent,
+                                        0.82f to Color.Transparent,
+                                        1f to Color.White.copy(alpha = 0.30f),
+                                    )
+                                )
+                                .border(0.7.dp, palette.cardBorder, pillShape)
                         } else Modifier
                     )
             )

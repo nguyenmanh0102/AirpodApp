@@ -10,6 +10,18 @@
 
 package com.vmtt.podsfake.presentation.design
 
+import kotlinx.coroutines.launch
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.Animatable
 import android.app.ActivityManager
 import android.content.Context
 import android.graphics.RenderEffect
@@ -134,7 +146,7 @@ fun rememberLiquidGlassPress(): Pair<MutableInteractionSource, Float> {
     val pressed by interactionSource.collectIsPressedAsState()
     val press by animateFloatAsState(
         targetValue = if (pressed && PodsUiStyleStore.glassPressBend) 1f else 0f,
-        animationSpec = spring(dampingRatio = 0.42f, stiffness = 380f),
+        animationSpec = spring(dampingRatio = 0.32f, stiffness = 420f),
         label = "liquidGlassPress"
     )
     return interactionSource to press
@@ -143,9 +155,11 @@ fun rememberLiquidGlassPress(): Pair<MutableInteractionSource, Float> {
 /** Co nhẹ kiểu kính mềm khi ấn, nảy lại khi thả. */
 fun Modifier.liquidGlassPressScale(press: Float): Modifier =
     if (!PodsUiStyleStore.glassPressBend) this else this.graphicsLayer {
-        val s = 1f - press.coerceIn(-0.35f, 1.15f) * 0.045f
-        scaleX = s
-        scaleY = s
+        // Lún dọc nhiều hơn ngang như giọt nước bị ấn; lò xo giảm
+        // chấn thấp làm bề mặt rung nhẹ rồi mới đứng yên.
+        val p = press.coerceIn(-0.35f, 1.15f)
+        scaleX = 1f - p * 0.025f
+        scaleY = 1f - p * 0.065f
     }
 
 @Composable
@@ -210,6 +224,45 @@ fun Modifier.liquidGlassRefraction(
             }.onFailure {
                 renderEffect = null
             }
+        }
+    }
+}
+
+/**
+ * Gợn nước lan từ đúng điểm chạm: vệt nền mờ dần và một vòng viền
+ * sáng như sóng trên mặt giọt. Đặt sau clip để không tràn khỏi bề mặt.
+ */
+@Composable
+fun Modifier.liquidRipple(
+    source: MutableInteractionSource,
+    color: Color,
+): Modifier {
+    val progress = remember { Animatable(1f) }
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    LaunchedEffect(source) {
+        source.interactions.collect { interaction ->
+            if (interaction is PressInteraction.Press) {
+                origin = interaction.pressPosition
+                launch {
+                    progress.snapTo(0f)
+                    progress.animateTo(1f, tween(560, easing = LinearOutSlowInEasing))
+                }
+            }
+        }
+    }
+    return drawWithContent {
+        drawContent()
+        val p = progress.value
+        if (p < 1f && PodsUiStyleStore.glassPressBend) {
+            val radius = 12.dp.toPx() + size.maxDimension * p
+            val fade = 1f - p
+            drawCircle(color.copy(alpha = 0.10f * fade), radius, origin)
+            drawCircle(
+                Color.White.copy(alpha = 0.75f * fade),
+                radius,
+                origin,
+                style = Stroke(width = 1.5.dp.toPx() + 3.dp.toPx() * fade),
+            )
         }
     }
 }

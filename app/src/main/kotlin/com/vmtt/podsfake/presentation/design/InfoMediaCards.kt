@@ -660,15 +660,18 @@ fun PodsInfoCard(
     macAddress: String?,
     codecOverride: AudioCodecQuality.CodecInfo? = null,
     codecEnabled: Boolean = true,
+    showBattery: Boolean = true,
     deviceBatteryContent: @Composable () -> Unit,
 ) {
     Column {
         PodsGroupLabel(tr(R.string.info_title))
         PodsCard {
-            deviceBatteryContent()
-            Spacer(modifier = Modifier.height(14.dp))
-            PodsDivider()
-            Spacer(modifier = Modifier.height(12.dp))
+            if (showBattery) {
+                deviceBatteryContent()
+                Spacer(modifier = Modifier.height(14.dp))
+                PodsDivider()
+                Spacer(modifier = Modifier.height(12.dp))
+            }
             WeatherSection()
             Spacer(modifier = Modifier.height(8.dp))
             PodsDivider()

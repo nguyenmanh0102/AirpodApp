@@ -84,14 +84,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 
 /** Các popup tuỳ chọn của thẻ Ứng dụng, gom đúng loại. */
 private enum class ApplicationSheet {
-    INTERFACE_STYLE,
-    DESIGN_SYSTEM,
-    COLOR,
-    BLUR_GLASS,
     LANGUAGE,
     INTERACTION,
     VISUALIZATION,
-    APP_BLUR,
     ACCESSIBILITY
 }
 
@@ -105,19 +100,6 @@ private fun ApplicationGroupLabel(text: String) {
         color = PodsColors.TextSecondary,
         modifier = Modifier.padding(top = 14.dp, bottom = 2.dp)
     )
-}
-
-private fun paletteStyleLabel(style: PaletteStyle): String = when (style) {
-    PaletteStyle.TonalSpot -> tr(R.string.ui_6ca68e9532)
-    PaletteStyle.Neutral -> tr(R.string.ui_308793c3e8)
-    PaletteStyle.Vibrant -> tr(R.string.ui_04ca4f6fc1)
-    PaletteStyle.Expressive -> tr(R.string.ui_353e1cef92)
-    PaletteStyle.Rainbow -> tr(R.string.ui_5f775ed5f3)
-    PaletteStyle.FruitSalad -> tr(R.string.ui_40210225e5)
-    PaletteStyle.Monochrome -> tr(R.string.ui_92e36f1941)
-    PaletteStyle.Fidelity -> tr(R.string.ui_1ae083447f)
-    PaletteStyle.Content -> tr(R.string.ui_29cfed7246)
-    else -> style.name
 }
 
 /**
@@ -140,8 +122,6 @@ fun PodsApplicationSettingsGroup(viewModel: AppSettingsViewModel) {
         mutableStateOf(PodsLanguageManager.currentTag(languageContext))
     }
     var sheet by remember { mutableStateOf<ApplicationSheet?>(null) }
-    val isLiquidGlass = rememberPodsUiStyle() == PodsUiStyle.LIQUID_GLASS
-    val styleLabel = if (isLiquidGlass) "Liquid Glass" else "Miuix"
     val currentLanguageLabel = PodsLanguageManager.languages
         .firstOrNull { it.tag == currentLanguageTag }
         ?.nativeName
@@ -152,40 +132,28 @@ fun PodsApplicationSettingsGroup(viewModel: AppSettingsViewModel) {
         PodsGroupLabel(tr(R.string.ui_25a0fb86ba))
         PodsCard {
             ApplicationGroupLabel(tr(R.string.app_group_interface))
-            PodsRow(
-                title = tr(R.string.ui_b8de731d8c),
-                subtitle = styleLabel + " · " + PodsUiStyleStore.darkMode.label,
-                icon = PodsIcons.Layers,
-                iconTint = PodsColors.Accent,
-                onClick = { sheet = ApplicationSheet.INTERFACE_STYLE }
-            )
+            PodsUiStyleSelector(includeHaptics = false)
+            PodsDivider()
+            PodsInterfaceBlurSettings(viewModel)
             PodsDivider()
             PodsRow(
-                title = tr(R.string.ui_397a006c91),
-                subtitle = tr(R.string.ui_fb846566b9),
-                icon = PodsIcons.TextSize,
-                iconTint = PodsColors.Violet,
-                onClick = { sheet = ApplicationSheet.DESIGN_SYSTEM }
-            )
-            PodsDivider()
-            PodsRow(
-                title = stringResource(R.string.color),
-                subtitle = tr(R.string.ui_86211d2241),
-                icon = PodsIcons.Palette,
-                iconTint = PodsColors.PulsePink,
-                onClick = { sheet = ApplicationSheet.COLOR }
-            )
-            PodsDivider()
-            PodsRow(
-                title = stringResource(R.string.blur_and_glass_effects),
-                subtitle = if (isLiquidGlass) {
-                    tr(R.string.ui_1b5a2f01ee)
+                title = tr(R.string.eq_visualization),
+                subtitle = if (PodsVisualizationStore.enabled) {
+                    PodsVisualizationStore.preset.label
                 } else {
-                    tr(R.string.ui_1ce12e75f5)
+                    tr(R.string.app_visualization_subtitle)
                 },
-                icon = PodsIcons.Droplet,
+                icon = PodsIcons.SoundWave,
+                iconTint = PodsColors.Violet,
+                onClick = { sheet = ApplicationSheet.VISUALIZATION }
+            )
+            PodsDivider()
+            PodsRow(
+                title = tr(R.string.ui_9e9eaac06a),
+                subtitle = tr(R.string.ui_cfbcbf2cdb),
+                icon = PodsIcons.Eye,
                 iconTint = PodsColors.ElectricBlue,
-                onClick = { sheet = ApplicationSheet.BLUR_GLASS }
+                onClick = { sheet = ApplicationSheet.ACCESSIBILITY }
             )
 
             ApplicationGroupLabel(tr(R.string.language))
@@ -205,258 +173,10 @@ fun PodsApplicationSettingsGroup(viewModel: AppSettingsViewModel) {
                 iconTint = PodsColors.Success,
                 onClick = { sheet = ApplicationSheet.INTERACTION }
             )
-            PodsDivider()
-            PodsRow(
-                title = tr(R.string.eq_visualization),
-                subtitle = if (PodsVisualizationStore.enabled) {
-                    PodsVisualizationStore.preset.label
-                } else {
-                    tr(R.string.app_visualization_subtitle)
-                },
-                icon = PodsIcons.SoundWave,
-                iconTint = PodsColors.Violet,
-                onClick = { sheet = ApplicationSheet.VISUALIZATION }
-            )
-            PodsDivider()
-            PodsRow(
-                title = tr(R.string.app_blur),
-                subtitle = if (PodsUiStyleStore.appBlurEnabled) {
-                    PodsUiStyleStore.appBlurDp.toInt().toString() + "dp"
-                } else {
-                    tr(R.string.app_blur_off)
-                },
-                icon = PodsIcons.Droplet,
-                iconTint = PodsColors.ElectricBlue,
-                onClick = { sheet = ApplicationSheet.APP_BLUR }
-            )
-            PodsDivider()
-            PodsRow(
-                title = tr(R.string.ui_9e9eaac06a),
-                subtitle = tr(R.string.ui_cfbcbf2cdb),
-                icon = PodsIcons.Eye,
-                iconTint = PodsColors.ElectricBlue,
-                onClick = { sheet = ApplicationSheet.ACCESSIBILITY }
-            )
         }
     }
 
     when (sheet) {
-        ApplicationSheet.INTERFACE_STYLE -> PodsOptionSheet(
-            onDismiss = { sheet = null },
-            title = tr(R.string.ui_b8de731d8c),
-            subtitle = styleLabel + " · " + PodsUiStyleStore.darkMode.label
-        ) {
-            PodsUiStyleSelector(includeHaptics = false)
-        }
-        ApplicationSheet.DESIGN_SYSTEM -> PodsOptionSheet(
-            onDismiss = { sheet = null },
-            title = tr(R.string.ui_397a006c91),
-            subtitle = tr(R.string.ui_fb846566b9)
-        ) {
-                PodsChoiceRow(
-                    title = tr(R.string.ui_3679655b5f),
-                    subtitle = tr(R.string.ui_836f6f08f2),
-                    selected = settings.designSystem == DesignSystem.Apple,
-                    onClick = {
-                        viewModel.updateSettings {
-                            it.copy(
-                                designSystem = DesignSystem.Apple,
-                                iconStyle = IconStyle.Apple,
-                                fontSettings = it.fontSettings.copy(
-                                    fontFamilyOption = FontFamilyOption.Inter
-                                )
-                            )
-                        }
-                    }
-                )
-                PodsChoiceRow(
-                    title = stringResource(R.string.material3e),
-                    subtitle = tr(R.string.ui_9c8ad91508),
-                    selected = settings.designSystem == DesignSystem.Material,
-                    onClick = {
-                        viewModel.updateSettings {
-                            it.copy(
-                                designSystem = DesignSystem.Material,
-                                iconStyle = IconStyle.Material,
-                                fontSettings = it.fontSettings.copy(
-                                    fontFamilyOption = FontFamilyOption.RobotoFlexExpressive
-                                )
-                            )
-                        }
-                    }
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = stringResource(R.string.icons),
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-                PodsChoiceRow(
-                    title = stringResource(R.string.material_symbols),
-                    selected = settings.iconStyle == IconStyle.Material,
-                    onClick = {
-                        viewModel.updateSettings { it.copy(iconStyle = IconStyle.Material) }
-                    }
-                )
-                PodsChoiceRow(
-                    title = tr(R.string.ui_3679655b5f),
-                    selected = settings.iconStyle == IconStyle.Apple,
-                    onClick = {
-                        viewModel.updateSettings { it.copy(iconStyle = IconStyle.Apple) }
-                    }
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = stringResource(R.string.font),
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-                listOf(
-                    FontFamilyOption.SystemDefault to stringResource(R.string.system),
-                    FontFamilyOption.RobotoFlex to stringResource(R.string.roboto_flex),
-                    FontFamilyOption.RobotoFlexExpressive to
-                        stringResource(R.string.roboto_flex_expressive),
-                    FontFamilyOption.Inter to stringResource(R.string.inter)
-                ).forEach { (option, label) ->
-                    PodsChoiceRow(
-                        title = label,
-                        selected = settings.fontSettings.fontFamilyOption == option,
-                        onClick = {
-                            viewModel.updateSettings {
-                                it.copy(
-                                    fontSettings = it.fontSettings.copy(
-                                        fontFamilyOption = option
-                                    )
-                                )
-                            }
-                        }
-                    )
-                }
-        }
-        ApplicationSheet.COLOR -> PodsOptionSheet(
-            onDismiss = { sheet = null },
-            title = stringResource(R.string.color),
-            subtitle = tr(R.string.ui_86211d2241)
-        ) {
-                PodsChoiceRow(
-                    title = stringResource(R.string.default_option),
-                    selected = settings.colorStyle == ColorStyle.Default,
-                    onClick = {
-                        viewModel.updateSettings { it.copy(colorStyle = ColorStyle.Default) }
-                    }
-                )
-                PodsChoiceRow(
-                    title = stringResource(R.string.wallpaper),
-                    selected = settings.colorStyle == ColorStyle.Wallpaper,
-                    onClick = {
-                        viewModel.updateSettings { it.copy(colorStyle = ColorStyle.Wallpaper) }
-                    }
-                )
-                PodsChoiceRow(
-                    title = stringResource(R.string.custom),
-                    selected = settings.colorStyle == ColorStyle.Custom,
-                    onClick = {
-                        viewModel.updateSettings { it.copy(colorStyle = ColorStyle.Custom) }
-                    }
-                )
-                AnimatedVisibility(visible = settings.colorStyle == ColorStyle.Custom) {
-                    Column {
-                        PodsToggleRow(
-                            title = stringResource(R.string.black_background),
-                            checked = settings.amoledMode,
-                            onCheckedChange = { enabled ->
-                                viewModel.updateSettings { it.copy(amoledMode = enabled) }
-                            }
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = stringResource(R.string.palette_style),
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Column {
-                                listOf(
-                                    PaletteStyle.TonalSpot,
-                                    PaletteStyle.Neutral,
-                                    PaletteStyle.Vibrant,
-                                    PaletteStyle.Expressive,
-                                    PaletteStyle.Rainbow,
-                                    PaletteStyle.FruitSalad,
-                                    PaletteStyle.Monochrome,
-                                    PaletteStyle.Fidelity,
-                                    PaletteStyle.Content
-                                ).forEach { style ->
-                                    PodsChoiceRow(
-                                        title = paletteStyleLabel(style),
-                                        selected = settings.paletteStyle == style,
-                                        onClick = {
-                                            viewModel.updateSettings {
-                                                it.copy(paletteStyle = style)
-                                            }
-                                        }
-                                    )
-                                }
-                        }
-                        PodsCustomColorSliders(viewModel)
-                    }
-                }
-        }
-        ApplicationSheet.BLUR_GLASS -> PodsOptionSheet(
-            onDismiss = { sheet = null },
-            title = stringResource(R.string.blur_and_glass_effects),
-            subtitle = if (isLiquidGlass) {
-                tr(R.string.ui_1b5a2f01ee)
-            } else {
-                tr(R.string.ui_1ce12e75f5)
-            }
-        ) {
-                AnimatedVisibility(
-                    visible = LocalDesign.current.system == DesignSystem.Material
-                ) {
-                    Column {
-                        PodsToggleRow(
-                            title = stringResource(R.string.blur_content_behind_top_bar),
-                            checked = settings.blurTopBarInMaterial,
-                            onCheckedChange = { enabled ->
-                                viewModel.updateSettings {
-                                    it.copy(blurTopBarInMaterial = enabled)
-                                }
-                            }
-                        )
-                        PodsDivider()
-                    }
-                }
-                PodsToggleRow(
-                    title = stringResource(R.string.use_progressive_blur_for_top_bar),
-                    checked = settings.progressiveBlurTopBar,
-                    onCheckedChange = { enabled ->
-                        viewModel.updateSettings { it.copy(progressiveBlurTopBar = enabled) }
-                    }
-                )
-                if (!isLiquidGlass) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = stringResource(R.string.blur_style),
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    listOf(
-                        PodsHazeBlurStyle.UltraThin to R.string.blur_style_ultra_thin,
-                        PodsHazeBlurStyle.Thin to R.string.blur_style_thin,
-                        PodsHazeBlurStyle.Regular to R.string.blur_style_regular,
-                        PodsHazeBlurStyle.Thick to R.string.blur_style_thick,
-                        PodsHazeBlurStyle.UltraThick to R.string.blur_style_ultra_thick
-                    ).forEach { (style, labelRes) ->
-                        PodsChoiceRow(
-                            title = stringResource(labelRes),
-                            selected = settings.hazeBlurStyle == style,
-                            onClick = {
-                                viewModel.updateSettings { it.copy(hazeBlurStyle = style) }
-                            }
-                        )
-                    }
-                }
-        }
         ApplicationSheet.LANGUAGE -> PodsOptionSheet(
             onDismiss = { sheet = null },
             title = tr(R.string.language),
@@ -520,74 +240,6 @@ fun PodsApplicationSettingsGroup(viewModel: AppSettingsViewModel) {
             subtitle = tr(R.string.app_visualization_subtitle)
         ) {
             PodsVisualizationSettings()
-        }
-        ApplicationSheet.APP_BLUR -> PodsOptionSheet(
-            onDismiss = { sheet = null },
-            title = tr(R.string.app_blur),
-            subtitle = tr(R.string.app_blur_subtitle)
-        ) {
-                val blurContext = LocalContext.current
-                PodsToggleRow(
-                    title = tr(R.string.app_blur),
-                    subtitle = tr(R.string.app_blur_subtitle),
-                    checked = PodsUiStyleStore.appBlurEnabled,
-                    icon = PodsIcons.Droplet,
-                    onCheckedChange = {
-                        PodsUiStyleStore.setAppBlurEnabled(blurContext, it)
-                    }
-                )
-                PodsSliderRow(
-                    title = tr(R.string.app_blur_level),
-                    value = PodsUiStyleStore.appBlurDp,
-                    valueRange = 0f..40f,
-                    valueLabel = PodsUiStyleStore.appBlurDp.toInt().toString() + "dp",
-                    enabled = PodsUiStyleStore.appBlurEnabled,
-                    onValueChange = {
-                        PodsUiStyleStore.setAppBlurDp(blurContext, it)
-                    }
-                )
-                // Xem trước trực tiếp: chỉ lớp nền màu bị mờ,
-                // chữ phía trên luôn sắc nét như trong app thật.
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(92.dp)
-                        .clip(RoundedCornerShape(24.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .blur(
-                                if (PodsUiStyleStore.appBlurEnabled) {
-                                    PodsUiStyleStore.appBlurDp.dp
-                                } else {
-                                    0.dp
-                                }
-                            )
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(
-                                        PodsColors.ElectricBlue,
-                                        PodsColors.Violet,
-                                        PodsColors.PulsePink
-                                    )
-                                )
-                            )
-                    )
-                    Text(
-                        text = tr(R.string.app_blur_preview),
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color.White
-                    )
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = tr(R.string.app_blur_power_note),
-                    fontSize = 12.sp,
-                    color = PodsColors.TextSecondary
-                )
         }
         ApplicationSheet.ACCESSIBILITY -> PodsOptionSheet(
             onDismiss = { sheet = null },
@@ -655,78 +307,6 @@ fun PodsApplicationSettingsGroup(viewModel: AppSettingsViewModel) {
     }
 }
 
-@Composable
-private fun PodsCustomColorSliders(viewModel: AppSettingsViewModel) {
-    val state by viewModel.uiState.collectAsState()
-    val settings = state.settings
-
-    val initialHsl = remember {
-        FloatArray(3).apply {
-            ColorUtils.colorToHSL(settings.overrideMaterialColor.toArgb(), this)
-        }
-    }
-    var hue by remember { mutableFloatStateOf(initialHsl[0]) }
-    var saturation by remember { mutableFloatStateOf(initialHsl[1]) }
-    var lightness by remember { mutableFloatStateOf(initialHsl[2]) }
-
-    LaunchedEffect(hue, saturation, lightness) {
-        snapshotFlow { Triple(hue, saturation, lightness) }
-            .distinctUntilChanged()
-            .collect { (h, s, l) ->
-                viewModel.updateSettings {
-                    it.copy(
-                        overrideMaterialColor = Color.hsl(
-                            hue = h.coerceIn(0f, 360f),
-                            saturation = s.coerceIn(0f, 1f),
-                            lightness = l.coerceIn(0f, 1f)
-                        )
-                    )
-                }
-            }
-    }
-
-    val contrastSliderValue = remember {
-        mutableFloatStateOf(settings.contrastLevel.toFloat())
-    }
-    LaunchedEffect(contrastSliderValue.floatValue) {
-        snapshotFlow { contrastSliderValue.floatValue }
-            .distinctUntilChanged()
-            .collect { value ->
-                viewModel.updateSettings { it.copy(contrastLevel = value.toDouble()) }
-            }
-    }
-
-    PodsSliderRow(
-        title = stringResource(R.string.hue),
-        value = hue,
-        valueRange = 0f..360f,
-        valueLabel = "${hue.toInt()}°",
-        onValueChange = { hue = it }
-    )
-    PodsSliderRow(
-        title = stringResource(R.string.saturation),
-        value = saturation,
-        valueRange = 0f..1f,
-        valueLabel = "${(saturation * 100).toInt()}%",
-        onValueChange = { saturation = it }
-    )
-    PodsSliderRow(
-        title = stringResource(R.string.lightness),
-        value = lightness,
-        valueRange = 0f..1f,
-        valueLabel = "${(lightness * 100).toInt()}%",
-        onValueChange = { lightness = it }
-    )
-    PodsDivider()
-    PodsSliderRow(
-        title = stringResource(R.string.contrast),
-        value = contrastSliderValue.floatValue,
-        valueRange = -1f..1f,
-        valueLabel = "${(contrastSliderValue.floatValue * 100).toInt()}%",
-        onValueChange = { contrastSliderValue.floatValue = it }
-    )
-}
-
 /**
  * Dòng "Hoạt động như thiết bị Apple" trong thẻ Thiết bị: tuỳ chọn
  * duy nhất còn lại của thẻ Tùy chọn nâng cao đã xoá (chế độ gỡ lỗi,
@@ -734,6 +314,126 @@ private fun PodsCustomColorSliders(viewModel: AppSettingsViewModel) {
  * BLE nền giữ mặc định nhanh). Chỉ hiện khi module Vector đã nạp
  * vào Bluetooth như trước.
  */
+/** Làm mờ và kính: hiện thẳng trong nhóm Giao diện. */
+@Composable
+private fun PodsInterfaceBlurSettings(viewModel: AppSettingsViewModel) {
+    val state by viewModel.uiState.collectAsState()
+    val settings = state.settings
+    val isLiquidGlass = rememberPodsUiStyle() == PodsUiStyle.LIQUID_GLASS
+    Column {
+        ApplicationGroupLabel(stringResource(R.string.blur_and_glass_effects))
+                AnimatedVisibility(
+                    visible = LocalDesign.current.system == DesignSystem.Material
+                ) {
+                    Column {
+                        PodsToggleRow(
+                            title = stringResource(R.string.blur_content_behind_top_bar),
+                            checked = settings.blurTopBarInMaterial,
+                            onCheckedChange = { enabled ->
+                                viewModel.updateSettings {
+                                    it.copy(blurTopBarInMaterial = enabled)
+                                }
+                            }
+                        )
+                        PodsDivider()
+                    }
+                }
+                PodsToggleRow(
+                    title = stringResource(R.string.use_progressive_blur_for_top_bar),
+                    checked = settings.progressiveBlurTopBar,
+                    onCheckedChange = { enabled ->
+                        viewModel.updateSettings { it.copy(progressiveBlurTopBar = enabled) }
+                    }
+                )
+                if (!isLiquidGlass) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = stringResource(R.string.blur_style),
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    listOf(
+                        PodsHazeBlurStyle.UltraThin to R.string.blur_style_ultra_thin,
+                        PodsHazeBlurStyle.Thin to R.string.blur_style_thin,
+                        PodsHazeBlurStyle.Regular to R.string.blur_style_regular,
+                        PodsHazeBlurStyle.Thick to R.string.blur_style_thick,
+                        PodsHazeBlurStyle.UltraThick to R.string.blur_style_ultra_thick
+                    ).forEach { (style, labelRes) ->
+                        PodsChoiceRow(
+                            title = stringResource(labelRes),
+                            selected = settings.hazeBlurStyle == style,
+                            onClick = {
+                                viewModel.updateSettings { it.copy(hazeBlurStyle = style) }
+                            }
+                        )
+                    }
+                }
+        PodsDivider()
+                val blurContext = LocalContext.current
+                PodsToggleRow(
+                    title = tr(R.string.app_blur),
+                    subtitle = tr(R.string.app_blur_subtitle),
+                    checked = PodsUiStyleStore.appBlurEnabled,
+                    icon = PodsIcons.Droplet,
+                    onCheckedChange = {
+                        PodsUiStyleStore.setAppBlurEnabled(blurContext, it)
+                    }
+                )
+                PodsSliderRow(
+                    title = tr(R.string.app_blur_level),
+                    value = PodsUiStyleStore.appBlurDp,
+                    valueRange = 0f..40f,
+                    valueLabel = PodsUiStyleStore.appBlurDp.toInt().toString() + "dp",
+                    enabled = PodsUiStyleStore.appBlurEnabled,
+                    onValueChange = {
+                        PodsUiStyleStore.setAppBlurDp(blurContext, it)
+                    }
+                )
+                // Xem trước trực tiếp: chỉ lớp nền màu bị mờ,
+                // chữ phía trên luôn sắc nét như trong app thật.
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(92.dp)
+                        .clip(RoundedCornerShape(24.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .blur(
+                                if (PodsUiStyleStore.appBlurEnabled) {
+                                    PodsUiStyleStore.appBlurDp.dp
+                                } else {
+                                    0.dp
+                                }
+                            )
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(
+                                        PodsColors.ElectricBlue,
+                                        PodsColors.Violet,
+                                        PodsColors.PulsePink
+                                    )
+                                )
+                            )
+                    )
+                    Text(
+                        text = tr(R.string.app_blur_preview),
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White
+                    )
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = tr(R.string.app_blur_power_note),
+                    fontSize = 12.sp,
+                    color = PodsColors.TextSecondary
+                )
+    }
+}
+
 @Composable
 fun PodsAppleDeviceToggleRow(viewModel: AppSettingsViewModel) {
     if (!XposedState.isAvailable || !XposedState.bluetoothScopeEnabled) return
