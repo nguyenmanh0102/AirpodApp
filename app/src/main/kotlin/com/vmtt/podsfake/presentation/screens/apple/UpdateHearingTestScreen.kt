@@ -35,7 +35,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,7 +47,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.delay
 import com.vmtt.podsfake.R
 import com.vmtt.podsfake.core.bluetooth.att.ATTHandle
 import com.vmtt.podsfake.core.bluetooth.att.types.HearingAidSettings
@@ -73,7 +72,9 @@ fun UpdateHearingTestRoute(
     UpdateHearingTestScreen(
         uiState = uiState,
         navigateBack = navigateBack,
-        setATTCharacteristicValue = viewModel::writeATTCharacteristic
+        setATTCharacteristicValue = viewModel::writeATTCharacteristic,
+        initialSettings = viewModel.loadHearingAidCustomization(),
+        onSettingsChanged = viewModel::saveHearingAidCustomization
     )
 }
 
@@ -81,26 +82,47 @@ fun UpdateHearingTestRoute(
 fun UpdateHearingTestScreen(
     uiState: AppleUiState,
     navigateBack: (() -> Unit)?,
-    setATTCharacteristicValue: (ATTHandle, ByteArray) -> Unit
+    setATTCharacteristicValue: (ATTHandle, ByteArray) -> Unit,
+    initialSettings: HearingAidSettings? = null,
+    onSettingsChanged: (HearingAidSettings) -> Unit = {}
 ) {
     val state = uiState.state
     val palette = podsPalette()
 
     val verticalScrollState = rememberScrollState()
 
-    val tone = rememberSaveable { mutableFloatStateOf(0.5f) }
-    val ambientNoiseReduction = rememberSaveable { mutableFloatStateOf(0.0f) }
-    val ownVoiceAmplification = rememberSaveable { mutableFloatStateOf(0.5f) }
-    val leftAmplification = rememberSaveable { mutableFloatStateOf(0.5f) }
-    val rightAmplification = rememberSaveable { mutableFloatStateOf(0.5f) }
-    val conversationBoostEnabled = rememberSaveable { mutableStateOf(false) }
+    // Mức trợ thính đã lưu theo thiết bị hiện ngay khi mở lại.
+    // Dữ liệu ATT chỉ được nhận ở lần đọc đầu tiên nếu chưa có
+    // mức đã lưu; các lần poll/ghi dội lại không ghi đè EQ vừa
+    // nhập. Mỗi thay đổi hợp lệ đều lưu và gửi ngay.
+    val savedSettings = remember { initialSettings }
+    val tone = rememberSaveable {
+        mutableFloatStateOf(savedSettings?.leftTone ?: 0f)
+    }
+    val ambientNoiseReduction = rememberSaveable {
+        mutableFloatStateOf(
+            savedSettings?.leftAmbientNoiseReduction ?: 0f
+        )
+    }
+    val ownVoiceAmplification = rememberSaveable {
+        mutableFloatStateOf(savedSettings?.ownVoiceAmplification ?: 0f)
+    }
+    val leftAmplification = rememberSaveable {
+        mutableFloatStateOf(savedSettings?.leftAmplification ?: 0f)
+    }
+    val rightAmplification = rememberSaveable {
+        mutableFloatStateOf(savedSettings?.rightAmplification ?: 0f)
+    }
+    val conversationBoostEnabled = rememberSaveable {
+        mutableStateOf(savedSettings?.leftConversationBoost ?: false)
+    }
     val leftEQ = rememberSaveable(
         saver = Saver(
             save = { it.value.toList() },
             restore = { mutableStateOf(it.toFloatArray()) }
         )
     ) {
-        mutableStateOf(FloatArray(8))
+        mutableStateOf(savedSettings?.leftEQ?.copyOf() ?: FloatArray(8))
     }
     val rightEQ = rememberSaveable(
         saver = Saver(
@@ -108,75 +130,90 @@ fun UpdateHearingTestScreen(
             restore = { mutableStateOf(it.toFloatArray()) }
         )
     ) {
-        mutableStateOf(FloatArray(8))
+        mutableStateOf(savedSettings?.rightEQ?.copyOf() ?: FloatArray(8))
+    }
+    val deviceStateLoaded = rememberSaveable {
+        mutableStateOf(savedSettings != null)
+    }
+    val attStateSeen = remember { mutableStateOf(false) }
+    val userEdited = remember { mutableStateOf(false) }
+
+    fun buildSettings(
+        leftEqValue: FloatArray = leftEQ.value,
+        rightEqValue: FloatArray = rightEQ.value,
+    ): HearingAidSettings {
+        val netAmplification =
+            (leftAmplification.floatValue +
+                rightAmplification.floatValue) / 2f
+        val balance =
+            rightAmplification.floatValue -
+                leftAmplification.floatValue
+        return HearingAidSettings(
+            leftEQ = leftEqValue.copyOf(),
+            rightEQ = rightEqValue.copyOf(),
+            leftAmplification = leftAmplification.floatValue,
+            rightAmplification = rightAmplification.floatValue,
+            leftTone = tone.floatValue,
+            rightTone = tone.floatValue,
+            leftConversationBoost = conversationBoostEnabled.value,
+            rightConversationBoost = conversationBoostEnabled.value,
+            leftAmbientNoiseReduction = ambientNoiseReduction.floatValue,
+            rightAmbientNoiseReduction = ambientNoiseReduction.floatValue,
+            netAmplification = netAmplification.coerceIn(-1f, 1f),
+            balance = balance.coerceIn(-1f, 1f),
+            ownVoiceAmplification = ownVoiceAmplification.floatValue
+        )
     }
 
-    val initialized = rememberSaveable { mutableStateOf(false) }
-
-    val hearingAidSettings = remember {
-        mutableStateOf(
-            HearingAidSettings(
-                leftEQ = leftEQ.value,
-                rightEQ = rightEQ.value,
-                leftAmplification = leftAmplification.floatValue,
-                rightAmplification = rightAmplification.floatValue,
-                leftTone = tone.floatValue,
-                rightTone = tone.floatValue,
-                leftConversationBoost = conversationBoostEnabled.value,
-                rightConversationBoost = conversationBoostEnabled.value,
-                leftAmbientNoiseReduction = ambientNoiseReduction.floatValue,
-                rightAmbientNoiseReduction = ambientNoiseReduction.floatValue,
-                netAmplification = leftAmplification.floatValue + rightAmplification.floatValue / 2,
-                balance = 0.5f + (rightAmplification.floatValue - leftAmplification.floatValue) / 2,
-                ownVoiceAmplification = ownVoiceAmplification.floatValue
-            )
+    fun applyImmediately(
+        leftEqValue: FloatArray = leftEQ.value,
+        rightEqValue: FloatArray = rightEQ.value,
+    ) {
+        if (!deviceStateLoaded.value) return
+        userEdited.value = true
+        val settings = buildSettings(leftEqValue, rightEqValue)
+        onSettingsChanged(settings)
+        Log.d(TAG, "Saved and applied immediately: $settings")
+        sendHearingAidSettings(
+            state.hearingAidData,
+            settings,
+            setATTCharacteristicValue,
         )
     }
 
     LaunchedEffect(state.hearingAidData) {
-        val parsed = parseHearingAidSettingsResponse(state.hearingAidData)
-        if (parsed != null) {
+        val parsed = parseHearingAidSettingsResponse(
+            state.hearingAidData,
+        ) ?: return@LaunchedEffect
+        if (attStateSeen.value) return@LaunchedEffect
+        attStateSeen.value = true
+        if (savedSettings == null && !userEdited.value) {
             leftEQ.value = parsed.leftEQ.copyOf()
             rightEQ.value = parsed.rightEQ.copyOf()
-            conversationBoostEnabled.value = parsed.leftConversationBoost
+            conversationBoostEnabled.value =
+                parsed.leftConversationBoost
             tone.floatValue = parsed.leftTone
-            ambientNoiseReduction.floatValue = parsed.leftAmbientNoiseReduction
-            ownVoiceAmplification.floatValue = parsed.ownVoiceAmplification
+            ambientNoiseReduction.floatValue =
+                parsed.leftAmbientNoiseReduction
+            ownVoiceAmplification.floatValue =
+                parsed.ownVoiceAmplification
             leftAmplification.floatValue = parsed.leftAmplification
             rightAmplification.floatValue = parsed.rightAmplification
-            initialized.value = true
-            Log.d(TAG, "Updated hearing aid settings from notification")
-        } else {
-            Log.w(TAG, "Failed to parse hearing aid settings from notification")
+        } else if (!userEdited.value && savedSettings != null) {
+            sendHearingAidSettings(
+                state.hearingAidData,
+                buildSettings(),
+                setATTCharacteristicValue,
+            )
         }
+        deviceStateLoaded.value = true
     }
 
     LaunchedEffect(Unit) {
-        snapshotFlow {
-            if (!initialized.value) return@snapshotFlow null
-
-            HearingAidSettings(
-                leftEQ = leftEQ.value,
-                rightEQ = rightEQ.value,
-                leftAmplification = leftAmplification.floatValue,
-                rightAmplification = rightAmplification.floatValue,
-                leftTone = tone.floatValue,
-                rightTone = tone.floatValue,
-                leftConversationBoost = conversationBoostEnabled.value,
-                rightConversationBoost = conversationBoostEnabled.value,
-                leftAmbientNoiseReduction = ambientNoiseReduction.floatValue,
-                rightAmbientNoiseReduction = ambientNoiseReduction.floatValue,
-                netAmplification = leftAmplification.floatValue + rightAmplification.floatValue / 2f,
-                balance = 0.5f + (rightAmplification.floatValue - leftAmplification.floatValue) / 2f,
-                ownVoiceAmplification = ownVoiceAmplification.floatValue
-            )
+        if (savedSettings == null) {
+            delay(2_500)
+            deviceStateLoaded.value = true
         }
-            .filterNotNull()
-            .collect { settings ->
-                hearingAidSettings.value = settings
-                Log.d(TAG, "Updated settings: $settings")
-                sendHearingAidSettings(state.hearingAidData, settings, setATTCharacteristicValue)
-            }
     }
 
     val frequencies =
@@ -235,6 +272,7 @@ fun UpdateHearingTestScreen(
                             color = palette.textSecondary
                         )
                         PodsEqValueField(
+                            enabled = deviceStateLoaded.value,
                             value = leftEQ.value[index].toString(),
                             onValueChange = { newValue ->
                                 val parsed = newValue.toFloatOrNull()
@@ -242,12 +280,14 @@ fun UpdateHearingTestScreen(
                                     val newArray = leftEQ.value.copyOf()
                                     newArray[index] = parsed
                                     leftEQ.value = newArray
+                                    applyImmediately(leftEqValue = newArray)
                                     Log.d(TAG, "Left EQ updated at index $index to $parsed")
                                 }
                             },
                             modifier = Modifier.weight(1f)
                         )
                         PodsEqValueField(
+                            enabled = deviceStateLoaded.value,
                             value = rightEQ.value[index].toString(),
                             onValueChange = { newValue ->
                                 val parsed = newValue.toFloatOrNull()
@@ -255,6 +295,7 @@ fun UpdateHearingTestScreen(
                                     val newArray = rightEQ.value.copyOf()
                                     newArray[index] = parsed
                                     rightEQ.value = newArray
+                                    applyImmediately(rightEqValue = newArray)
                                     Log.d(TAG, "Right EQ updated at index $index to $parsed")
                                 }
                             },
@@ -277,7 +318,8 @@ fun UpdateHearingTestScreen(
 private fun PodsEqValueField(
     value: String,
     onValueChange: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
 ) {
     val palette = podsPalette()
     val corner = podsCornerDp(scale = 0.5f, miuixDp = 14f)
@@ -295,6 +337,7 @@ private fun PodsEqValueField(
         BasicTextField(
             value = value,
             onValueChange = onValueChange,
+            enabled = enabled,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             singleLine = true,
             textStyle = TextStyle(

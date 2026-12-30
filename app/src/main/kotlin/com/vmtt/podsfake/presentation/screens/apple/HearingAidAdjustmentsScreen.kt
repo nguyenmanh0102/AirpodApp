@@ -23,7 +23,6 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -40,6 +39,7 @@ import com.vmtt.podsfake.presentation.design.PodsSection
 import com.vmtt.podsfake.presentation.design.PodsToggleRow
 import com.vmtt.podsfake.presentation.icons.LocalIcons
 import com.vmtt.podsfake.presentation.viewmodel.AppleViewModel
+import kotlinx.coroutines.delay
 
 private const val TAG = "HearingAidAdjustments"
 
@@ -53,16 +53,44 @@ fun HearingAidAdjustmentsScreen(
 
     val state = uiState.state
 
-    val amplificationSliderValue = rememberSaveable { mutableFloatStateOf(0.5f) }
-    val balanceSliderValue = rememberSaveable { mutableFloatStateOf(0.5f) }
-    val toneSliderValue = rememberSaveable { mutableFloatStateOf(0.5f) }
-    val ambientNoiseReductionSliderValue = rememberSaveable { mutableFloatStateOf(0.0f) }
-    val conversationBoostEnabled = rememberSaveable { mutableStateOf(false) }
-    val leftEQ = rememberSaveable { mutableStateOf(FloatArray(8)) }
-    val rightEQ = rememberSaveable { mutableStateOf(FloatArray(8)) }
-    val ownVoiceAmplification = rememberSaveable { mutableFloatStateOf(0.5f) }
-
-    val initialized = rememberSaveable { mutableStateOf(false) }
+    // Cùng cơ chế lưu bền vững theo thiết bị như Xuyên âm:
+    // mức đã lưu hiện ngay khi mở lại, dữ liệu ATT dội lại không
+    // ghi đè mức vừa chỉnh, và không gửi mặc định trước khi đọc
+    // được trạng thái thật lần đầu.
+    val savedSettings = remember {
+        viewModel.loadHearingAidCustomization()
+    }
+    val amplificationSliderValue = rememberSaveable {
+        mutableFloatStateOf(savedSettings?.netAmplification ?: 0f)
+    }
+    val balanceSliderValue = rememberSaveable {
+        mutableFloatStateOf(savedSettings?.balance ?: 0f)
+    }
+    val toneSliderValue = rememberSaveable {
+        mutableFloatStateOf(savedSettings?.leftTone ?: 0f)
+    }
+    val ambientNoiseReductionSliderValue = rememberSaveable {
+        mutableFloatStateOf(
+            savedSettings?.leftAmbientNoiseReduction ?: 0f
+        )
+    }
+    val conversationBoostEnabled = rememberSaveable {
+        mutableStateOf(savedSettings?.leftConversationBoost ?: false)
+    }
+    val leftEQ = rememberSaveable {
+        mutableStateOf(savedSettings?.leftEQ?.copyOf() ?: FloatArray(8))
+    }
+    val rightEQ = rememberSaveable {
+        mutableStateOf(savedSettings?.rightEQ?.copyOf() ?: FloatArray(8))
+    }
+    val ownVoiceAmplification = rememberSaveable {
+        mutableFloatStateOf(savedSettings?.ownVoiceAmplification ?: 0f)
+    }
+    val deviceStateLoaded = rememberSaveable {
+        mutableStateOf(savedSettings != null)
+    }
+    val attStateSeen = remember { mutableStateOf(false) }
+    val userEdited = remember { mutableStateOf(false) }
 
     DisposableEffect(Unit) {
         viewModel.observeATTCharacteristic(ATTHandle.HEARING_AID)
@@ -72,84 +100,96 @@ fun HearingAidAdjustmentsScreen(
         }
     }
 
-    val hearingAidSettings = remember { mutableStateOf(
-        HearingAidSettings(
-            leftEQ = leftEQ.value,
-            rightEQ = rightEQ.value,
-            leftAmplification = 0f,
-            rightAmplification = 0f,
-            leftTone = 0f,
-            rightTone = 0f,
-            leftConversationBoost = false,
-            rightConversationBoost = false,
-            leftAmbientNoiseReduction = 0f,
-            rightAmbientNoiseReduction = 0f,
-            netAmplification = 0f,
-            balance = 0f,
-            ownVoiceAmplification = 0f
+    fun buildSettings(
+        amplificationValue: Float = amplificationSliderValue.floatValue,
+        balanceValue: Float = balanceSliderValue.floatValue,
+        toneValue: Float = toneSliderValue.floatValue,
+        ambientValue: Float =
+            ambientNoiseReductionSliderValue.floatValue,
+        conversationValue: Boolean = conversationBoostEnabled.value,
+        ownVoiceValue: Float = ownVoiceAmplification.floatValue,
+        leftEqValue: FloatArray = leftEQ.value,
+        rightEqValue: FloatArray = rightEQ.value,
+    ): HearingAidSettings {
+        val amplification = amplificationValue.coerceIn(-1f, 1f)
+        val balance = balanceValue.coerceIn(-1f, 1f)
+        return HearingAidSettings(
+            leftEQ = leftEqValue.copyOf(),
+            rightEQ = rightEqValue.copyOf(),
+            leftAmplification = (amplification - balance / 2f)
+                .coerceIn(-1f, 1f),
+            rightAmplification = (amplification + balance / 2f)
+                .coerceIn(-1f, 1f),
+            leftTone = toneValue.coerceIn(-1f, 1f),
+            rightTone = toneValue.coerceIn(-1f, 1f),
+            leftConversationBoost = conversationValue,
+            rightConversationBoost = conversationValue,
+            leftAmbientNoiseReduction = ambientValue.coerceIn(0f, 1f),
+            rightAmbientNoiseReduction = ambientValue.coerceIn(0f, 1f),
+            netAmplification = amplification,
+            balance = balance,
+            ownVoiceAmplification = ownVoiceValue,
         )
-    ) }
+    }
+
+    fun applyImmediately(
+        amplificationValue: Float = amplificationSliderValue.floatValue,
+        balanceValue: Float = balanceSliderValue.floatValue,
+        toneValue: Float = toneSliderValue.floatValue,
+        ambientValue: Float =
+            ambientNoiseReductionSliderValue.floatValue,
+        conversationValue: Boolean = conversationBoostEnabled.value,
+    ) {
+        if (!deviceStateLoaded.value) return
+        userEdited.value = true
+        val settings = buildSettings(
+            amplificationValue = amplificationValue,
+            balanceValue = balanceValue,
+            toneValue = toneValue,
+            ambientValue = ambientValue,
+            conversationValue = conversationValue,
+        )
+        viewModel.saveHearingAidCustomization(settings)
+        Log.d(TAG, "Saved and applied immediately: $settings")
+        sendHearingAidSettings(
+            state.hearingAidData,
+            settings,
+            viewModel::writeATTCharacteristic,
+        )
+    }
 
     LaunchedEffect(state.hearingAidData) {
-        parseHearingAidSettingsResponse(state.hearingAidData)?.let { parsed ->
+        val parsed = parseHearingAidSettingsResponse(
+            state.hearingAidData,
+        ) ?: return@LaunchedEffect
+        if (attStateSeen.value) return@LaunchedEffect
+        attStateSeen.value = true
+        if (savedSettings == null && !userEdited.value) {
             amplificationSliderValue.floatValue = parsed.netAmplification
             balanceSliderValue.floatValue = parsed.balance
             toneSliderValue.floatValue = parsed.leftTone
-            ambientNoiseReductionSliderValue.floatValue = parsed.leftAmbientNoiseReduction
+            ambientNoiseReductionSliderValue.floatValue =
+                parsed.leftAmbientNoiseReduction
             conversationBoostEnabled.value = parsed.leftConversationBoost
             leftEQ.value = parsed.leftEQ.copyOf()
             rightEQ.value = parsed.rightEQ.copyOf()
-            ownVoiceAmplification.floatValue = parsed.ownVoiceAmplification
-            initialized.value = true
+            ownVoiceAmplification.floatValue =
+                parsed.ownVoiceAmplification
+        } else if (!userEdited.value && savedSettings != null) {
+            sendHearingAidSettings(
+                state.hearingAidData,
+                buildSettings(),
+                viewModel::writeATTCharacteristic,
+            )
         }
+        deviceStateLoaded.value = true
     }
 
     LaunchedEffect(Unit) {
-        snapshotFlow {
-            listOf(
-                amplificationSliderValue.floatValue,
-                balanceSliderValue.floatValue,
-                toneSliderValue.floatValue,
-                conversationBoostEnabled.value,
-                ambientNoiseReductionSliderValue.floatValue,
-                ownVoiceAmplification.floatValue,
-                leftEQ.value,
-                rightEQ.value,
-                initialized.value
-            )
+        if (savedSettings == null) {
+            delay(2_500)
+            deviceStateLoaded.value = true
         }
-            .collect { values ->
-                val isInitialized = values[8] as Boolean
-                if (!isInitialized) return@collect
-
-                val amplification = values[0] as Float
-                val balance = values[1] as Float
-                val tone = values[2] as Float
-                val conversationBoost = values[3] as Boolean
-                val ambientNoise = values[4] as Float
-                val ownVoice = values[5] as Float
-                val leftEqVal = values[6] as FloatArray
-                val rightEqVal = values[7] as FloatArray
-
-                hearingAidSettings.value = HearingAidSettings(
-                    leftEQ = leftEqVal,
-                    rightEQ = rightEqVal,
-                    leftAmplification = amplification + if (balance < 0) -balance else 0f,
-                    rightAmplification = amplification + if (balance > 0) balance else 0f,
-                    leftTone = tone,
-                    rightTone = tone,
-                    leftConversationBoost = conversationBoost,
-                    rightConversationBoost = conversationBoost,
-                    leftAmbientNoiseReduction = ambientNoise,
-                    rightAmbientNoiseReduction = ambientNoise,
-                    netAmplification = amplification,
-                    balance = balance,
-                    ownVoiceAmplification = ownVoice
-                )
-
-                Log.d(TAG, "Updated settings: ${hearingAidSettings.value}")
-                sendHearingAidSettings(state.hearingAidData, hearingAidSettings.value, viewModel::writeATTCharacteristic)
-            }
     }
 
     PodsDeepScaffold(
@@ -167,8 +207,10 @@ fun HearingAidAdjustmentsScreen(
                     label = stringResource(R.string.amplification),
                     valueRange = -1f..1f,
                     value = amplificationSliderValue.floatValue,
+                    enabled = deviceStateLoaded.value,
                     onValueChange = {
                         amplificationSliderValue.floatValue = it
+                        applyImmediately(amplificationValue = it)
                     },
                     startImageVector = LocalIcons.current.SpeakerMin,
                     endImageVector = LocalIcons.current.SpeakerMax,
@@ -188,8 +230,10 @@ fun HearingAidAdjustmentsScreen(
                     label = stringResource(R.string.balance),
                     valueRange = -1f..1f,
                     value = balanceSliderValue.floatValue,
+                    enabled = deviceStateLoaded.value,
                     onValueChange = {
                         balanceSliderValue.floatValue = it
+                        applyImmediately(balanceValue = it)
                     },
                     snapPoints = listOf(-1f, 0f, 1f),
                     startLabel = stringResource(R.string.left),
@@ -201,8 +245,10 @@ fun HearingAidAdjustmentsScreen(
                     label = stringResource(R.string.tone),
                     valueRange = -1f..1f,
                     value = toneSliderValue.floatValue,
+                    enabled = deviceStateLoaded.value,
                     onValueChange = {
                         toneSliderValue.floatValue = it
+                        applyImmediately(toneValue = it)
                     },
                     startLabel = stringResource(R.string.darker),
                     endLabel = stringResource(R.string.brighter),
@@ -215,8 +261,10 @@ fun HearingAidAdjustmentsScreen(
                     label = stringResource(R.string.ambient_noise_reduction),
                     valueRange = 0f..1f,
                     value = ambientNoiseReductionSliderValue.floatValue,
+                    enabled = deviceStateLoaded.value,
                     onValueChange = {
                         ambientNoiseReductionSliderValue.floatValue = it
+                        applyImmediately(ambientValue = it)
                     },
                     startLabel = stringResource(R.string.less),
                     endLabel = stringResource(R.string.more),
@@ -227,7 +275,11 @@ fun HearingAidAdjustmentsScreen(
                     title = stringResource(R.string.conversation_boost),
                     subtitle = stringResource(R.string.conversation_boost_description),
                     checked = conversationBoostEnabled.value,
-                    onCheckedChange = { conversationBoostEnabled.value = it }
+                    enabled = deviceStateLoaded.value,
+                    onCheckedChange = {
+                        conversationBoostEnabled.value = it
+                        applyImmediately(conversationValue = it)
+                    }
                 )
             }
 

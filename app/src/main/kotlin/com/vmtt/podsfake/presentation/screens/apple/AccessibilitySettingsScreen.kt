@@ -14,18 +14,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.flow.distinctUntilChanged
 import com.vmtt.podsfake.R
 import com.vmtt.podsfake.core.bluetooth.aacp.types.ControlCommandIdentifier
 import com.vmtt.podsfake.core.devices.AirPodsSpecs
@@ -67,11 +63,14 @@ fun AccessibilitySettingsScreen(
         state.controlStates[ControlCommandIdentifier.DOUBLE_CLICK_INTERVAL]?.getOrNull(
             0
         )
-    var selectedPressSpeed by remember {
-        mutableStateOf(
-            pressSpeedOptions[selectedPressSpeedValue] ?: pressSpeedOptions[0]
-        )
+    // Lấy lựa chọn từ trạng thái thật mỗi lần recompose; bản cũ
+    // chốt mặc định trong remember nên dữ liệu đến muộn không
+    // cập nhật được và mở lại trông như bị khôi phục mặc định.
+    var selectedPressSpeedOverride by remember {
+        mutableStateOf<Byte?>(null)
     }
+    val selectedPressSpeed =
+        selectedPressSpeedOverride ?: selectedPressSpeedValue ?: 0.toByte()
 
     val pressAndHoldDurationOptions = mapOf(
         0.toByte() to stringResource(R.string.default_option),
@@ -83,12 +82,13 @@ fun AccessibilitySettingsScreen(
         state.controlStates[ControlCommandIdentifier.CLICK_HOLD_INTERVAL]?.getOrNull(
             0
         )
-    var selectedPressAndHoldDuration by remember {
-        mutableStateOf(
-            pressAndHoldDurationOptions[selectedPressAndHoldDurationValue]
-                ?: pressAndHoldDurationOptions[0]
-        )
+    var selectedPressAndHoldDurationOverride by remember {
+        mutableStateOf<Byte?>(null)
     }
+    val selectedPressAndHoldDuration =
+        selectedPressAndHoldDurationOverride
+            ?: selectedPressAndHoldDurationValue
+            ?: 0.toByte()
 
     val volumeSwipeSpeedOptions = mapOf(
         1.toByte() to stringResource(R.string.default_option),
@@ -99,27 +99,24 @@ fun AccessibilitySettingsScreen(
         state.controlStates[ControlCommandIdentifier.VOLUME_SWIPE_INTERVAL]?.getOrNull(
             0
         )
-    var selectedVolumeSwipeSpeed by remember {
-        mutableStateOf(
-            volumeSwipeSpeedOptions[selectedVolumeSwipeSpeedValue]
-                ?: volumeSwipeSpeedOptions[1]
-        )
+    var selectedVolumeSwipeSpeedOverride by remember {
+        mutableStateOf<Byte?>(null)
     }
+    val selectedVolumeSwipeSpeed =
+        selectedVolumeSwipeSpeedOverride
+            ?: selectedVolumeSwipeSpeedValue
+            ?: 1.toByte()
 
-    val toneVolumeValue = remember { mutableFloatStateOf(state.controlStates[ControlCommandIdentifier.CHIME_VOLUME]?.getOrNull(0)?.toFloat() ?: 75f) }
-
-    LaunchedEffect(toneVolumeValue) {
-        snapshotFlow {
-            toneVolumeValue.floatValue.toInt()
-        }
-            .distinctUntilChanged()
-            .collect {
-                viewModel.setControlCommand(
-                    ControlCommandIdentifier.CHIME_VOLUME,
-                    byteArrayOf(it.toByte(), 0x50)
-                )
-            }
+    val deviceToneVolume =
+        state.controlStates[ControlCommandIdentifier.CHIME_VOLUME]
+            ?.getOrNull(0)
+            ?.toFloat()
+    val toneVolumeOverride = remember {
+        mutableStateOf<Float?>(null)
     }
+    val toneVolumeValue = toneVolumeOverride.value
+        ?: deviceToneVolume
+        ?: 75f
 
     PodsDeepScaffold(
         title = stringResource(R.string.accessibility),
@@ -138,9 +135,9 @@ fun AccessibilitySettingsScreen(
                 pressSpeedOptions.forEach { (value, label) ->
                     PodsChoiceRow(
                         title = label,
-                        selected = selectedPressSpeed == label,
+                        selected = selectedPressSpeed == value,
                         onClick = {
-                            selectedPressSpeed = label
+                            selectedPressSpeedOverride = value
 
                             viewModel.setControlCommand(
                                 identifier = ControlCommandIdentifier.DOUBLE_CLICK_INTERVAL,
@@ -158,9 +155,9 @@ fun AccessibilitySettingsScreen(
                 pressAndHoldDurationOptions.forEach { (value, label) ->
                     PodsChoiceRow(
                         title = label,
-                        selected = selectedPressAndHoldDuration == label,
+                        selected = selectedPressAndHoldDuration == value,
                         onClick = {
-                            selectedPressAndHoldDuration = label
+                            selectedPressAndHoldDurationOverride = value
 
                             viewModel.setControlCommand(
                                 identifier = ControlCommandIdentifier.CLICK_HOLD_INTERVAL,
@@ -191,14 +188,21 @@ fun AccessibilitySettingsScreen(
             PodsSection(title = stringResource(R.string.tone_volume)) {
                 StyledSlider(
                     label = stringResource(R.string.tone_volume),
-                    description = if (toneVolumeValue.floatValue > 80f) {
+                    description = if (toneVolumeValue > 80f) {
                         tr(R.string.ui_cb74ab0d70)
                     } else {
                         stringResource(R.string.tone_volume_description)
                     },
-                    value = toneVolumeValue.floatValue,
+                    value = toneVolumeValue,
                     onValueChange = {
-                        toneVolumeValue.floatValue = it
+                        // Chỉ gửi khi người dùng thật sự kéo; mở
+                        // màn hình không còn gửi mặc định 75 đè
+                        // lên mức chuông thật của tai nghe.
+                        toneVolumeOverride.value = it
+                        viewModel.setControlCommand(
+                            ControlCommandIdentifier.CHIME_VOLUME,
+                            byteArrayOf(it.toInt().toByte(), 0x50)
+                        )
                     },
                     valueRange = 15f..100f,
                     snapPoints = listOf(80f),
@@ -236,9 +240,9 @@ fun AccessibilitySettingsScreen(
                     volumeSwipeSpeedOptions.forEach { (value, label) ->
                         PodsChoiceRow(
                             title = label,
-                            selected = selectedVolumeSwipeSpeed == label,
+                            selected = selectedVolumeSwipeSpeed == value,
                             onClick = {
-                                selectedVolumeSwipeSpeed = label
+                                selectedVolumeSwipeSpeedOverride = value
 
                                 viewModel.setControlCommand(
                                     identifier = ControlCommandIdentifier.VOLUME_SWIPE_INTERVAL,

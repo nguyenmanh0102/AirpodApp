@@ -33,6 +33,8 @@ import com.vmtt.podsfake.audio.GenericEqEngine
 import com.vmtt.podsfake.audio.GenericEqState
 import com.vmtt.podsfake.core.bluetooth.aacp.types.ControlCommandIdentifier
 import com.vmtt.podsfake.core.bluetooth.att.ATTHandle
+import com.vmtt.podsfake.core.bluetooth.att.types.HearingAidSettings
+import com.vmtt.podsfake.core.bluetooth.att.types.TransparencySettings
 import com.vmtt.podsfake.core.data.StemAction
 import com.vmtt.podsfake.core.data.heartrate.HeartRateSample
 import com.vmtt.podsfake.core.data.recording.Recording
@@ -220,6 +222,223 @@ class AppleViewModel(
         viewModelScope.launch {
             device.writeATTCharacteristic(handle, value)
         }
+    }
+
+    // Tuỳ chỉnh ATT (Xuyên âm/trợ thính) được lưu bền vững theo
+    // từng AirPods. Trước đây các màn hình chỉ giữ mức trong
+    // rememberSaveable và chờ tai nghe trả dữ liệu; đóng popup là
+    // mất mức vừa chỉnh nếu ghi ATT chưa thành công hoặc dữ liệu
+    // đọc lại vẫn là mặc định của tai nghe.
+    private fun attCustomizationPrefs() =
+        appContext.getSharedPreferences(
+            "pods_att_customization",
+            Context.MODE_PRIVATE,
+        )
+
+    private fun attCustomizationKey(kind: String, field: String): String =
+        "${device.macAddress.value.uppercase()}:$kind:$field"
+
+    private fun encodeEq(values: FloatArray): String =
+        values.joinToString(",")
+
+    private fun decodeEq(raw: String?): FloatArray {
+        val parsed = raw
+            ?.split(",")
+            ?.mapNotNull { it.toFloatOrNull() }
+            ?: emptyList()
+        return FloatArray(8) { index -> parsed.getOrElse(index) { 0f } }
+    }
+
+    fun loadTransparencyCustomization(): TransparencySettings? {
+        val prefs = attCustomizationPrefs()
+        val kind = "transparency"
+        if (!prefs.contains(attCustomizationKey(kind, "enabled"))) return null
+        val amplification = prefs.getFloat(
+            attCustomizationKey(kind, "amplification"),
+            0f,
+        )
+        val balance = prefs.getFloat(
+            attCustomizationKey(kind, "balance"),
+            0f,
+        )
+        val tone = prefs.getFloat(attCustomizationKey(kind, "tone"), 0f)
+        val ambient = prefs.getFloat(
+            attCustomizationKey(kind, "ambient"),
+            0f,
+        )
+        val conversation = prefs.getBoolean(
+            attCustomizationKey(kind, "conversation"),
+            false,
+        )
+        val eq = decodeEq(
+            prefs.getString(attCustomizationKey(kind, "eq"), null),
+        )
+        return TransparencySettings(
+            enabled = prefs.getBoolean(
+                attCustomizationKey(kind, "enabled"),
+                false,
+            ),
+            leftEQ = eq.copyOf(),
+            rightEQ = eq.copyOf(),
+            leftAmplification = (amplification - balance / 2f)
+                .coerceIn(-1f, 1f),
+            rightAmplification = (amplification + balance / 2f)
+                .coerceIn(-1f, 1f),
+            leftTone = tone,
+            rightTone = tone,
+            leftConversationBoost = conversation,
+            rightConversationBoost = conversation,
+            leftAmbientNoiseReduction = ambient,
+            rightAmbientNoiseReduction = ambient,
+            netAmplification = amplification,
+            balance = balance,
+            ownVoiceAmplification = prefs
+                .takeIf {
+                    it.contains(attCustomizationKey(kind, "ownVoice"))
+                }
+                ?.getFloat(attCustomizationKey(kind, "ownVoice"), 0f),
+        )
+    }
+
+    fun saveTransparencyCustomization(settings: TransparencySettings) {
+        val kind = "transparency"
+        attCustomizationPrefs().edit()
+            .putBoolean(
+                attCustomizationKey(kind, "enabled"),
+                settings.enabled,
+            )
+            .putFloat(
+                attCustomizationKey(kind, "amplification"),
+                settings.netAmplification,
+            )
+            .putFloat(
+                attCustomizationKey(kind, "balance"),
+                settings.balance,
+            )
+            .putFloat(
+                attCustomizationKey(kind, "tone"),
+                settings.leftTone,
+            )
+            .putFloat(
+                attCustomizationKey(kind, "ambient"),
+                settings.leftAmbientNoiseReduction,
+            )
+            .putBoolean(
+                attCustomizationKey(kind, "conversation"),
+                settings.leftConversationBoost,
+            )
+            .putString(
+                attCustomizationKey(kind, "eq"),
+                encodeEq(settings.leftEQ),
+            )
+            .apply {
+                settings.ownVoiceAmplification?.let { ownVoice ->
+                    putFloat(
+                        attCustomizationKey(kind, "ownVoice"),
+                        ownVoice,
+                    )
+                }
+            }
+            .commit()
+    }
+
+    fun loadHearingAidCustomization(): HearingAidSettings? {
+        val prefs = attCustomizationPrefs()
+        val kind = "hearingAid"
+        if (!prefs.contains(attCustomizationKey(kind, "amplification"))) {
+            return null
+        }
+        val amplification = prefs.getFloat(
+            attCustomizationKey(kind, "amplification"),
+            0f,
+        )
+        val balance = prefs.getFloat(
+            attCustomizationKey(kind, "balance"),
+            0f,
+        )
+        val tone = prefs.getFloat(attCustomizationKey(kind, "tone"), 0f)
+        val ambient = prefs.getFloat(
+            attCustomizationKey(kind, "ambient"),
+            0f,
+        )
+        val conversation = prefs.getBoolean(
+            attCustomizationKey(kind, "conversation"),
+            false,
+        )
+        return HearingAidSettings(
+            leftEQ = decodeEq(
+                prefs.getString(attCustomizationKey(kind, "leftEq"), null),
+            ),
+            rightEQ = decodeEq(
+                prefs.getString(attCustomizationKey(kind, "rightEq"), null),
+            ),
+            leftAmplification = prefs.getFloat(
+                attCustomizationKey(kind, "leftAmplification"),
+                (amplification - balance / 2f).coerceIn(-1f, 1f),
+            ),
+            rightAmplification = prefs.getFloat(
+                attCustomizationKey(kind, "rightAmplification"),
+                (amplification + balance / 2f).coerceIn(-1f, 1f),
+            ),
+            leftTone = tone,
+            rightTone = tone,
+            leftConversationBoost = conversation,
+            rightConversationBoost = conversation,
+            leftAmbientNoiseReduction = ambient,
+            rightAmbientNoiseReduction = ambient,
+            netAmplification = amplification,
+            balance = balance,
+            ownVoiceAmplification = prefs.getFloat(
+                attCustomizationKey(kind, "ownVoice"),
+                0f,
+            ),
+        )
+    }
+
+    fun saveHearingAidCustomization(settings: HearingAidSettings) {
+        val kind = "hearingAid"
+        attCustomizationPrefs().edit()
+            .putFloat(
+                attCustomizationKey(kind, "amplification"),
+                settings.netAmplification,
+            )
+            .putFloat(
+                attCustomizationKey(kind, "balance"),
+                settings.balance,
+            )
+            .putFloat(
+                attCustomizationKey(kind, "tone"),
+                settings.leftTone,
+            )
+            .putFloat(
+                attCustomizationKey(kind, "ambient"),
+                settings.leftAmbientNoiseReduction,
+            )
+            .putBoolean(
+                attCustomizationKey(kind, "conversation"),
+                settings.leftConversationBoost,
+            )
+            .putString(
+                attCustomizationKey(kind, "leftEq"),
+                encodeEq(settings.leftEQ),
+            )
+            .putString(
+                attCustomizationKey(kind, "rightEq"),
+                encodeEq(settings.rightEQ),
+            )
+            .putFloat(
+                attCustomizationKey(kind, "leftAmplification"),
+                settings.leftAmplification,
+            )
+            .putFloat(
+                attCustomizationKey(kind, "rightAmplification"),
+                settings.rightAmplification,
+            )
+            .putFloat(
+                attCustomizationKey(kind, "ownVoice"),
+                settings.ownVoiceAmplification,
+            )
+            .commit()
     }
 
     fun observeATTCharacteristic(handle: ATTHandle) {

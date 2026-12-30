@@ -24,6 +24,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -42,6 +43,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vmtt.podsfake.R
+import com.vmtt.podsfake.core.bluetooth.att.ATTHandle
 import com.vmtt.podsfake.core.bluetooth.att.types.TransparencySettings
 import com.vmtt.podsfake.core.bluetooth.att.types.parseTransparencySettingsResponse
 import com.vmtt.podsfake.core.bluetooth.att.types.sendTransparencySettings
@@ -54,6 +56,7 @@ import com.vmtt.podsfake.presentation.design.podsPalette
 import com.vmtt.podsfake.presentation.icons.LocalIcons
 import com.vmtt.podsfake.presentation.viewmodel.AppleViewModel
 import kotlin.math.abs
+import kotlinx.coroutines.delay
 
 private const val TAG = "TransparencySettings"
 
@@ -77,84 +80,185 @@ fun TransparencySettingsScreen(
                 .fillMaxSize()
                 .verticalScroll(verticalScrollState)
         ) {
-            val enabled = rememberSaveable { mutableStateOf(false) }
-            val amplificationSliderValue = rememberSaveable { mutableFloatStateOf(0.5f) }
-            val balanceSliderValue = rememberSaveable { mutableFloatStateOf(0.5f) }
-            val toneSliderValue = rememberSaveable { mutableFloatStateOf(0.5f) }
-            val ambientNoiseReductionSliderValue = rememberSaveable { mutableFloatStateOf(0.0f) }
-            val conversationBoostEnabled = rememberSaveable { mutableStateOf(false) }
+            // Mức đã lưu theo thiết bị là nguồn hiển thị đầu tiên.
+            // Nếu chưa từng lưu, chờ dữ liệu thật từ tai nghe rồi
+            // mới cho chỉnh/gửi, tránh lấy mặc định 0,5 ghi đè lên
+            // cấu hình thật. Đóng/mở popup không còn khôi phục
+            // mặc định vì mỗi lần chạm/kéo đều lưu ngay.
+            val savedSettings = remember {
+                viewModel.loadTransparencyCustomization()
+            }
+            val enabled = rememberSaveable {
+                mutableStateOf(savedSettings?.enabled ?: false)
+            }
+            val amplificationSliderValue = rememberSaveable {
+                mutableFloatStateOf(savedSettings?.netAmplification ?: 0f)
+            }
+            val balanceSliderValue = rememberSaveable {
+                mutableFloatStateOf(savedSettings?.balance ?: 0f)
+            }
+            val toneSliderValue = rememberSaveable {
+                mutableFloatStateOf(savedSettings?.leftTone ?: 0f)
+            }
+            val ambientNoiseReductionSliderValue = rememberSaveable {
+                mutableFloatStateOf(
+                    savedSettings?.leftAmbientNoiseReduction ?: 0f
+                )
+            }
+            val conversationBoostEnabled = rememberSaveable {
+                mutableStateOf(
+                    savedSettings?.leftConversationBoost ?: false
+                )
+            }
             val eq = rememberSaveable(
                 saver = Saver(
                     save = { it.value.toList() },
                     restore = { mutableStateOf(it.toFloatArray()) }
                 )
-            ) { mutableStateOf(FloatArray(8)) }
-
-            val initialized = rememberSaveable { mutableStateOf(false) }
-
-            val transparencySettings = remember {
+            ) {
                 mutableStateOf(
-                    TransparencySettings(
-                        enabled = enabled.value,
-                        leftEQ = eq.value,
-                        rightEQ = eq.value,
-                        leftAmplification = amplificationSliderValue.floatValue + (0.5f - balanceSliderValue.floatValue) * amplificationSliderValue.floatValue * 2,
-                        rightAmplification = amplificationSliderValue.floatValue + (balanceSliderValue.floatValue - 0.5f) * amplificationSliderValue.floatValue * 2,
-                        leftTone = toneSliderValue.floatValue,
-                        rightTone = toneSliderValue.floatValue,
-                        leftConversationBoost = conversationBoostEnabled.value,
-                        rightConversationBoost = conversationBoostEnabled.value,
-                        leftAmbientNoiseReduction = ambientNoiseReductionSliderValue.floatValue,
-                        rightAmbientNoiseReduction = ambientNoiseReductionSliderValue.floatValue,
-                        netAmplification = amplificationSliderValue.floatValue,
-                        balance = balanceSliderValue.floatValue
-                    )
+                    savedSettings?.leftEQ?.copyOf() ?: FloatArray(8)
+                )
+            }
+            val ownVoiceAmplification = rememberSaveable {
+                mutableFloatStateOf(
+                    savedSettings?.ownVoiceAmplification ?: 0f
+                )
+            }
+            val hasOwnVoice = rememberSaveable {
+                mutableStateOf(savedSettings?.ownVoiceAmplification != null)
+            }
+
+            val deviceStateLoaded = rememberSaveable {
+                mutableStateOf(savedSettings != null)
+            }
+            val attStateSeen = remember { mutableStateOf(false) }
+            val userEdited = remember { mutableStateOf(false) }
+
+            fun buildSettings(
+                enabledValue: Boolean = enabled.value,
+                amplificationValue: Float =
+                    amplificationSliderValue.floatValue,
+                balanceValue: Float = balanceSliderValue.floatValue,
+                toneValue: Float = toneSliderValue.floatValue,
+                ambientValue: Float =
+                    ambientNoiseReductionSliderValue.floatValue,
+                conversationValue: Boolean =
+                    conversationBoostEnabled.value,
+                eqValue: FloatArray = eq.value,
+            ): TransparencySettings {
+                val amplification = amplificationValue.coerceIn(-1f, 1f)
+                val balance = balanceValue.coerceIn(-1f, 1f)
+                return TransparencySettings(
+                    enabled = enabledValue,
+                    leftEQ = eqValue.copyOf(),
+                    rightEQ = eqValue.copyOf(),
+                    // Công thức này là nghịch đảo đúng của cách đọc:
+                    // net = (trái + phải) / 2,
+                    // balance = phải - trái.
+                    leftAmplification = (amplification - balance / 2f)
+                        .coerceIn(-1f, 1f),
+                    rightAmplification = (amplification + balance / 2f)
+                        .coerceIn(-1f, 1f),
+                    leftTone = toneValue.coerceIn(-1f, 1f),
+                    rightTone = toneValue.coerceIn(-1f, 1f),
+                    leftConversationBoost = conversationValue,
+                    rightConversationBoost = conversationValue,
+                    leftAmbientNoiseReduction =
+                        ambientValue.coerceIn(0f, 1f),
+                    rightAmbientNoiseReduction =
+                        ambientValue.coerceIn(0f, 1f),
+                    netAmplification = amplification,
+                    balance = balance,
+                    ownVoiceAmplification = ownVoiceAmplification
+                        .floatValue
+                        .takeIf { hasOwnVoice.value },
                 )
             }
 
-            LaunchedEffect(
-                enabled.value,
-                amplificationSliderValue.floatValue,
-                balanceSliderValue.floatValue,
-                toneSliderValue.floatValue,
-                conversationBoostEnabled.value,
-                ambientNoiseReductionSliderValue.floatValue,
-                eq.value
+            fun applyImmediately(
+                enabledValue: Boolean = enabled.value,
+                amplificationValue: Float =
+                    amplificationSliderValue.floatValue,
+                balanceValue: Float = balanceSliderValue.floatValue,
+                toneValue: Float = toneSliderValue.floatValue,
+                ambientValue: Float =
+                    ambientNoiseReductionSliderValue.floatValue,
+                conversationValue: Boolean =
+                    conversationBoostEnabled.value,
+                eqValue: FloatArray = eq.value,
             ) {
-                if (!initialized.value) return@LaunchedEffect
-                transparencySettings.value = TransparencySettings(
-                    enabled = enabled.value,
-                    leftEQ = eq.value,
-                    rightEQ = eq.value,
-                    leftAmplification = amplificationSliderValue.floatValue + if (balanceSliderValue.floatValue < 0) -balanceSliderValue.floatValue else 0f,
-                    rightAmplification = amplificationSliderValue.floatValue + if (balanceSliderValue.floatValue > 0) balanceSliderValue.floatValue else 0f,
-                    leftTone = toneSliderValue.floatValue,
-                    rightTone = toneSliderValue.floatValue,
-                    leftConversationBoost = conversationBoostEnabled.value,
-                    rightConversationBoost = conversationBoostEnabled.value,
-                    leftAmbientNoiseReduction = ambientNoiseReductionSliderValue.floatValue,
-                    rightAmbientNoiseReduction = ambientNoiseReductionSliderValue.floatValue,
-                    netAmplification = amplificationSliderValue.floatValue,
-                    balance = balanceSliderValue.floatValue
+                if (!deviceStateLoaded.value) return
+                userEdited.value = true
+                val settings = buildSettings(
+                    enabledValue = enabledValue,
+                    amplificationValue = amplificationValue,
+                    balanceValue = balanceValue,
+                    toneValue = toneValue,
+                    ambientValue = ambientValue,
+                    conversationValue = conversationValue,
+                    eqValue = eqValue,
                 )
-                Log.d("TransparencySettings", "Updated settings: ${transparencySettings.value}")
-                sendTransparencySettings(viewModel::writeATTCharacteristic, transparencySettings.value)
+                viewModel.saveTransparencyCustomization(settings)
+                Log.d(TAG, "Saved and applied immediately: $settings")
+                sendTransparencySettings(
+                    viewModel::writeATTCharacteristic,
+                    settings,
+                )
+            }
+
+            DisposableEffect(Unit) {
+                viewModel.observeATTCharacteristic(ATTHandle.TRANSPARENCY)
+                onDispose {
+                    viewModel.stopObservingATTCharacteristic()
+                }
             }
 
             LaunchedEffect(state.transparencyData) {
-                val parsedSettings = parseTransparencySettingsResponse(data = state.transparencyData) ?: return@LaunchedEffect
-                Log.d(TAG, "Initial transparency settings: $parsedSettings")
-                enabled.value = parsedSettings.enabled
-                amplificationSliderValue.floatValue = parsedSettings.netAmplification
-                balanceSliderValue.floatValue = parsedSettings.balance
-                toneSliderValue.floatValue = parsedSettings.leftTone
-                ambientNoiseReductionSliderValue.floatValue =
-                    parsedSettings.leftAmbientNoiseReduction
-                conversationBoostEnabled.value = parsedSettings.leftConversationBoost
-                if (!eq.value.contentEquals(parsedSettings.leftEQ)) {
+                val parsedSettings = parseTransparencySettingsResponse(
+                    data = state.transparencyData,
+                ) ?: return@LaunchedEffect
+                // Chỉ nhận dữ liệu tai nghe ở lần đọc đầu tiên.
+                // Các lần sau là dữ liệu dội lại sau khi ghi hoặc
+                // vòng poll 1 giây; nhận tiếp sẽ ghi đè mức người
+                // dùng vừa kéo và làm thanh trượt nhảy về cũ.
+                if (attStateSeen.value) return@LaunchedEffect
+                attStateSeen.value = true
+                if (savedSettings == null && !userEdited.value) {
+                    enabled.value = parsedSettings.enabled
+                    amplificationSliderValue.floatValue =
+                        parsedSettings.netAmplification
+                    balanceSliderValue.floatValue = parsedSettings.balance
+                    toneSliderValue.floatValue = parsedSettings.leftTone
+                    ambientNoiseReductionSliderValue.floatValue =
+                        parsedSettings.leftAmbientNoiseReduction
+                    conversationBoostEnabled.value =
+                        parsedSettings.leftConversationBoost
                     eq.value = parsedSettings.leftEQ.copyOf()
+                    parsedSettings.ownVoiceAmplification?.let { ownVoice ->
+                        ownVoiceAmplification.floatValue = ownVoice
+                        hasOwnVoice.value = true
+                    }
+                } else if (!userEdited.value && savedSettings != null) {
+                    // Mở lại popup: giữ nguyên mức đã lưu trên giao
+                    // diện và gửi lại một lần để tai nghe khớp với
+                    // mức đó, không lấy mặc định của tai nghe đè lên.
+                    sendTransparencySettings(
+                        viewModel::writeATTCharacteristic,
+                        buildSettings(),
+                    )
                 }
-                initialized.value = true
+                deviceStateLoaded.value = true
+            }
+
+            // Nếu tai nghe không trả dữ liệu ATT, không khoá màn
+            // hình vĩnh viễn. Sau nhịp chờ ngắn mới cho chỉnh từ
+            // mức trung tính; trước đó không gửi mặc định nào.
+            LaunchedEffect(Unit) {
+                if (savedSettings == null) {
+                    delay(2_500)
+                    deviceStateLoaded.value = true
+                }
             }
 
             if (uiState.vendorIdHook) {
@@ -163,14 +267,22 @@ fun TransparencySettingsScreen(
                         title = stringResource(R.string.transparency_mode),
                         subtitle = stringResource(R.string.customize_transparency_mode_description),
                         checked = enabled.value,
-                        onCheckedChange = { enabled.value = it }
+                        enabled = deviceStateLoaded.value,
+                        onCheckedChange = {
+                            enabled.value = it
+                            applyImmediately(enabledValue = it)
+                        }
                     )
                     PodsDivider()
                     PodsLabeledSlider(
                         label = stringResource(R.string.amplification),
                         valueRange = -1f..1f,
                         value = amplificationSliderValue.floatValue,
-                        onValueChange = { amplificationSliderValue.floatValue = it },
+                        enabled = deviceStateLoaded.value,
+                        onValueChange = {
+                            amplificationSliderValue.floatValue = it
+                            applyImmediately(amplificationValue = it)
+                        },
                         startImageVector = LocalIcons.current.SpeakerMin,
                         endImageVector = LocalIcons.current.SpeakerMax
                     )
@@ -178,7 +290,11 @@ fun TransparencySettingsScreen(
                         label = stringResource(R.string.balance),
                         valueRange = -1f..1f,
                         value = balanceSliderValue.floatValue,
-                        onValueChange = { balanceSliderValue.floatValue = it },
+                        enabled = deviceStateLoaded.value,
+                        onValueChange = {
+                            balanceSliderValue.floatValue = it
+                            applyImmediately(balanceValue = it)
+                        },
                         snapPoints = listOf(-1f, 0f, 1f),
                         startLabel = stringResource(R.string.left),
                         endLabel = stringResource(R.string.right)
@@ -187,7 +303,11 @@ fun TransparencySettingsScreen(
                         label = stringResource(R.string.tone),
                         valueRange = -1f..1f,
                         value = toneSliderValue.floatValue,
-                        onValueChange = { toneSliderValue.floatValue = it },
+                        enabled = deviceStateLoaded.value,
+                        onValueChange = {
+                            toneSliderValue.floatValue = it
+                            applyImmediately(toneValue = it)
+                        },
                         startLabel = stringResource(R.string.darker),
                         endLabel = stringResource(R.string.brighter)
                     )
@@ -195,7 +315,11 @@ fun TransparencySettingsScreen(
                         label = stringResource(R.string.ambient_noise_reduction),
                         valueRange = 0f..1f,
                         value = ambientNoiseReductionSliderValue.floatValue,
-                        onValueChange = { ambientNoiseReductionSliderValue.floatValue = it },
+                        enabled = deviceStateLoaded.value,
+                        onValueChange = {
+                            ambientNoiseReductionSliderValue.floatValue = it
+                            applyImmediately(ambientValue = it)
+                        },
                         startLabel = stringResource(R.string.less),
                         endLabel = stringResource(R.string.more)
                     )
@@ -204,7 +328,11 @@ fun TransparencySettingsScreen(
                         title = stringResource(R.string.conversation_boost),
                         subtitle = stringResource(R.string.conversation_boost_description),
                         checked = conversationBoostEnabled.value,
-                        onCheckedChange = { conversationBoostEnabled.value = it }
+                        enabled = deviceStateLoaded.value,
+                        onCheckedChange = {
+                            conversationBoostEnabled.value = it
+                            applyImmediately(conversationValue = it)
+                        }
                     )
                 }
 
@@ -217,11 +345,13 @@ fun TransparencySettingsScreen(
                         PodsEqBandRow(
                             band = i + 1,
                             value = eqValue.floatValue,
+                            enabled = deviceStateLoaded.value,
                             onValueChange = { newVal ->
                                 eqValue.floatValue = newVal
                                 val newEQ = eq.value.copyOf()
                                 newEQ[i] = eqValue.floatValue
                                 eq.value = newEQ
+                                applyImmediately(eqValue = newEQ)
                             }
                         )
                     }
@@ -249,6 +379,7 @@ private fun PodsLabeledSlider(
     value: Float,
     valueRange: ClosedFloatingPointRange<Float>,
     onValueChange: (Float) -> Unit,
+    enabled: Boolean = true,
     snapPoints: List<Float> = emptyList(),
     startLabel: String? = null,
     endLabel: String? = null,
@@ -277,6 +408,7 @@ private fun PodsLabeledSlider(
                     onValueChange(snapped ?: raw)
                 },
                 valueRange = valueRange,
+                enabled = enabled,
                 modifier = Modifier.weight(1f),
                 colors = SliderDefaults.colors(
                     thumbColor = Color.White,
@@ -298,7 +430,8 @@ private fun PodsLabeledSlider(
 private fun PodsEqBandRow(
     band: Int,
     value: Float,
-    onValueChange: (Float) -> Unit
+    onValueChange: (Float) -> Unit,
+    enabled: Boolean = true
 ) {
     val palette = podsPalette()
     Row(
@@ -318,6 +451,7 @@ private fun PodsEqBandRow(
             value = value.coerceIn(0f, 100f),
             onValueChange = onValueChange,
             valueRange = 0f..100f,
+            enabled = enabled,
             modifier = Modifier.weight(1f),
             colors = SliderDefaults.colors(
                 thumbColor = Color.White,
