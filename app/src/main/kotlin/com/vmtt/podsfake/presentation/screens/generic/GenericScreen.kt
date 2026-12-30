@@ -101,6 +101,7 @@ import com.vmtt.podsfake.presentation.design.PodsNowPlayingCard
 import com.vmtt.podsfake.presentation.design.PodsLargeTitle
 import com.vmtt.podsfake.presentation.design.PodsMiuixTabStyle
 import com.vmtt.podsfake.presentation.design.PodsRow
+import com.vmtt.podsfake.presentation.design.PodsSliderRow
 import com.vmtt.podsfake.presentation.design.PodsToggleRow
 import com.vmtt.podsfake.presentation.design.PodsUiStyleStore
 import com.vmtt.podsfake.presentation.design.liquidGlassRefraction
@@ -604,13 +605,16 @@ private fun GenericEqCard(
                 onCheckedChange = { viewModel.setEqEnabled(it) },
             )
             val attachNote = eq.attachNote
-            if (eq.enabled && !eq.attached && attachNote != null) {
+            val anyFxOn = eq.fxBassEnabled || eq.fxVirtualizerEnabled ||
+                eq.fxLoudnessEnabled || eq.fxDynamicsEnabled ||
+                eq.fxReverbEnabled
+            if ((eq.enabled || anyFxOn) && attachNote != null) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         imageVector = PodsIcons.Warning,
                         contentDescription = null,
-                        tint = PodsColors.Danger,
+                        tint = if (eq.attached) palette.textSecondary else PodsColors.Danger,
                         modifier = Modifier.size(20.dp),
                     )
                     Spacer(modifier = Modifier.width(8.dp))
@@ -656,6 +660,20 @@ private fun GenericEqCard(
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 EqGraph(interactive = true)
+                PodsSliderRow(
+                    title = tr(R.string.eq_intensity),
+                    value = eq.intensityPercent.toFloat(),
+                    valueRange = 50f..180f,
+                    valueLabel = "${eq.intensityPercent}%",
+                    onValueChange = {
+                        viewModel.setEqIntensity(it.toInt())
+                    },
+                )
+                Text(
+                    text = tr(R.string.eq_intensity_sub),
+                    fontSize = 12.sp,
+                    color = palette.textSecondary,
+                )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = tr(R.string.ui_c2ccb27657),

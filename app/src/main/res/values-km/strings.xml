@@ -929,4 +929,8 @@
     <string name="diag_version_hint">%1$s · ចុច 3 ដងសម្រាប់កំណត់ហេតុ</string>
     <string name="diag_telegram_direct_note">Telegram មិនអាចភ្ជាប់ឯកសារដោយផ្ទាល់ទៅ @noname252513 បានទេ។ កំណត់ហេតុនឹងរក្សាទុកក្នុង Download/Pods ហើយការជជែកនោះនឹងបើក។ ភ្ជាប់ឯកសារនៅទីនោះ។</string>
     <string name="diag_telegram_saved_guide">បានរក្សាទុក %1$s ក្នុង Download/Pods។ ក្នុងការជជែក @noname252513 ចុចភ្ជាប់ ហើយជ្រើសឯកសារនេះ។</string>
+    <string name="eq_intensity">EQ strength</string>
+    <string name="eq_intensity_sub">Higher is easier to hear. Lower it if the sound distorts.</string>
+    <string name="eq_status_music_session">Active on the music app session</string>
+    <string name="eq_status_global_only">Only attached to the global stream; this music app may bypass EQ. Keep Pods open, restart playback, or try another music app.</string>
 </resources>

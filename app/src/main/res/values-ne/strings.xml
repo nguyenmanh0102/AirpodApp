@@ -929,4 +929,8 @@
     <string name="diag_version_hint">%1$s · लगका लागि ३ पटक ट्याप गर्नुहोस्</string>
     <string name="diag_telegram_direct_note">Telegram ले फाइल सिधै @noname252513 लाई संलग्न गर्न सक्दैन। लग Download/Pods मा सुरक्षित हुनेछ र त्यो च्याट खुल्नेछ; फाइल त्यहाँ संलग्न गर्नुहोस्।</string>
     <string name="diag_telegram_saved_guide">%1$s Download/Pods मा सुरक्षित भयो। @noname252513 च्याटमा संलग्न गर्नुहोस् थिचेर यो फाइल छान्नुहोस्।</string>
+    <string name="eq_intensity">EQ strength</string>
+    <string name="eq_intensity_sub">Higher is easier to hear. Lower it if the sound distorts.</string>
+    <string name="eq_status_music_session">Active on the music app session</string>
+    <string name="eq_status_global_only">Only attached to the global stream; this music app may bypass EQ. Keep Pods open, restart playback, or try another music app.</string>
 </resources>

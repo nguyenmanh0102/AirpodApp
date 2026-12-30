@@ -929,4 +929,8 @@
     <string name="diag_version_hint">%1$s · Докоснете 3 пъти за дневника</string>
     <string name="diag_telegram_direct_note">Telegram не може да прикачи файл директно към @noname252513. Дневникът ще се запази в Download/Pods и чатът ще се отвори; прикачете файла там.</string>
     <string name="diag_telegram_saved_guide">%1$s е запазен в Download/Pods. В чата с @noname252513 докоснете прикачване и изберете този файл.</string>
+    <string name="eq_intensity">EQ strength</string>
+    <string name="eq_intensity_sub">Higher is easier to hear. Lower it if the sound distorts.</string>
+    <string name="eq_status_music_session">Active on the music app session</string>
+    <string name="eq_status_global_only">Only attached to the global stream; this music app may bypass EQ. Keep Pods open, restart playback, or try another music app.</string>
 </resources>

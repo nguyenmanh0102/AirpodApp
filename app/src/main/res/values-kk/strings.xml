@@ -929,4 +929,8 @@
     <string name="diag_version_hint">%1$s · Журнал үшін 3 рет түртіңіз</string>
     <string name="diag_telegram_direct_note">Telegram файлды @noname252513 пайдаланушысына тікелей тіркей алмайды. Журнал Download/Pods ішіне сақталып, сол чат ашылады; файлды сонда тіркеңіз.</string>
     <string name="diag_telegram_saved_guide">%1$s Download/Pods ішіне сақталды. @noname252513 чатында тіркеуді түртіп, осы файлды таңдаңыз.</string>
+    <string name="eq_intensity">EQ strength</string>
+    <string name="eq_intensity_sub">Higher is easier to hear. Lower it if the sound distorts.</string>
+    <string name="eq_status_music_session">Active on the music app session</string>
+    <string name="eq_status_global_only">Only attached to the global stream; this music app may bypass EQ. Keep Pods open, restart playback, or try another music app.</string>
 </resources>

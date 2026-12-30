@@ -929,4 +929,8 @@
     <string name="diag_version_hint">%1$s · 点按 3 次查看日志</string>
     <string name="diag_telegram_direct_note">Telegram 无法直接向 @noname252513 附加文件。日志将保存到 Download/Pods 并打开该聊天；请在那里附加文件。</string>
     <string name="diag_telegram_saved_guide">已将 %1$s 保存到 Download/Pods。在 @noname252513 聊天中点按附件并选择此文件。</string>
+    <string name="eq_intensity">EQ strength</string>
+    <string name="eq_intensity_sub">Higher is easier to hear. Lower it if the sound distorts.</string>
+    <string name="eq_status_music_session">Active on the music app session</string>
+    <string name="eq_status_global_only">Only attached to the global stream; this music app may bypass EQ. Keep Pods open, restart playback, or try another music app.</string>
 </resources>

@@ -929,4 +929,8 @@
     <string name="diag_version_hint">%1$s · లాగ్ కోసం 3 సార్లు నొక్కండి</string>
     <string name="diag_telegram_direct_note">Telegram ఫైల్‌ను నేరుగా @noname252513 కు జోడించలేదు. లాగ్ Download/Pods లో సేవ్ అవుతుంది మరియు ఆ చాట్ తెరుచుకుంటుంది; ఫైల్‌ను అక్కడ జోడించండి.</string>
     <string name="diag_telegram_saved_guide">%1$s Download/Pods లో సేవ్ చేయబడింది. @noname252513 చాట్‌లో జోడించు నొక్కి ఈ ఫైల్‌ను ఎంచుకోండి.</string>
+    <string name="eq_intensity">EQ strength</string>
+    <string name="eq_intensity_sub">Higher is easier to hear. Lower it if the sound distorts.</string>
+    <string name="eq_status_music_session">Active on the music app session</string>
+    <string name="eq_status_global_only">Only attached to the global stream; this music app may bypass EQ. Keep Pods open, restart playback, or try another music app.</string>
 </resources>

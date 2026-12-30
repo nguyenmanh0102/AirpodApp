@@ -929,4 +929,8 @@
     <string name="diag_version_hint">%1$s · Chạm 3 lần để xem log</string>
     <string name="diag_telegram_direct_note">Telegram không cho đính kèm tệp thẳng tới @noname252513. Log sẽ được lưu vào Download/Pods và mở đúng cuộc trò chuyện đó; bạn đính kèm tệp tại đó.</string>
     <string name="diag_telegram_saved_guide">Đã lưu %1$s vào Download/Pods. Trong cuộc trò chuyện @noname252513, bấm đính kèm và chọn tệp này.</string>
+    <string name="eq_intensity">Độ mạnh EQ</string>
+    <string name="eq_intensity_sub">Cao hơn sẽ nghe rõ hơn. Giảm xuống nếu tiếng bị méo.</string>
+    <string name="eq_status_music_session">Đang hoạt động trên phiên của app nhạc</string>
+    <string name="eq_status_global_only">Chỉ gắn được vào luồng toàn cục; app nhạc này có thể bỏ qua EQ. Hãy giữ Pods mở, phát lại nhạc hoặc thử app nhạc khác.</string>
 </resources>

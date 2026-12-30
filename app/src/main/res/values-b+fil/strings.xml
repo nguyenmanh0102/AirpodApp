@@ -929,4 +929,8 @@
     <string name="diag_version_hint">%1$s · I-tap nang 3 beses para sa log</string>
     <string name="diag_telegram_direct_note">Hindi direktang makakapag-attach ang Telegram ng file kay @noname252513. Ise-save ang log sa Download/Pods at bubuksan ang chat na iyon; i-attach ang file doon.</string>
     <string name="diag_telegram_saved_guide">Na-save ang %1$s sa Download/Pods. Sa chat ni @noname252513, i-tap ang attach at piliin ang file na ito.</string>
+    <string name="eq_intensity">EQ strength</string>
+    <string name="eq_intensity_sub">Higher is easier to hear. Lower it if the sound distorts.</string>
+    <string name="eq_status_music_session">Active on the music app session</string>
+    <string name="eq_status_global_only">Only attached to the global stream; this music app may bypass EQ. Keep Pods open, restart playback, or try another music app.</string>
 </resources>

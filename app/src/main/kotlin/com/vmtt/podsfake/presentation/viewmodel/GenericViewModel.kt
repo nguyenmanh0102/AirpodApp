@@ -129,6 +129,14 @@ class GenericViewModel(
         GenericEqEngine.setPreset(appContext, device.macAddress.value, presetId)
     }
 
+    fun setEqIntensity(percent: Int) {
+        GenericEqEngine.setIntensity(
+            appContext,
+            device.macAddress.value,
+            percent,
+        )
+    }
+
     fun setEqBandLevel(index: Int, levelMb: Int) {
         GenericEqEngine.setBandLevel(
             appContext,

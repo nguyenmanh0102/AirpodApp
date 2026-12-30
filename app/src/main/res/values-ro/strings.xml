@@ -929,4 +929,8 @@
     <string name="diag_version_hint">%1$s · Atingeți de 3 ori pentru jurnal</string>
     <string name="diag_telegram_direct_note">Telegram nu poate atașa un fișier direct la @noname252513. Jurnalul va fi salvat în Download/Pods și conversația se va deschide; atașați fișierul acolo.</string>
     <string name="diag_telegram_saved_guide">%1$s a fost salvat în Download/Pods. În conversația cu @noname252513, atingeți atașați și alegeți acest fișier.</string>
+    <string name="eq_intensity">EQ strength</string>
+    <string name="eq_intensity_sub">Higher is easier to hear. Lower it if the sound distorts.</string>
+    <string name="eq_status_music_session">Active on the music app session</string>
+    <string name="eq_status_global_only">Only attached to the global stream; this music app may bypass EQ. Keep Pods open, restart playback, or try another music app.</string>
 </resources>

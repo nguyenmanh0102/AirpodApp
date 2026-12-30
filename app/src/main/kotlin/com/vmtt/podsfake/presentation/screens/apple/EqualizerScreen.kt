@@ -267,10 +267,10 @@ fun EqualizerCard(
     val maxOffset = with(LocalDensity.current) { height.toPx() } / 2
     val offsets = listOf(lowOffset, midOffset, highOffset)
     // Mức ghi vào tai nghe là 0..100 với 50 trung tính; hiện trên
-    // biểu đồ theo dB tương đối ±10 dB cho dễ đọc như EQ 10 dải.
+    // biểu đồ theo dB tương đối, hệ số 6,5 khớp ánh xạ preset mới.
     fun levelDb(offset: Float): Float {
         val value = 100f - ((offset / (2 * maxOffset) + 0.5f) * 100f)
-        return (value - 50f) / 5f
+        return (value - 50f) / 6.5f
     }
     PodsCard {
         PodsEqGraph(
@@ -280,10 +280,10 @@ fun EqualizerCard(
                 tr(R.string.ui_9553136bf6),
             ),
             levelsDb = offsets.map { levelDb(it.value) },
-            minDb = -10f,
-            maxDb = 10f,
+            minDb = -8f,
+            maxDb = 8f,
             onLevelChange = { index, levelDb ->
-                val value = (50f + levelDb * 5f).coerceIn(0f, 100f)
+                val value = (50f + levelDb * 6.5f).coerceIn(0f, 100f)
                 offsets[index].value =
                     lerp(maxOffset, -maxOffset, value / 100f)
             },

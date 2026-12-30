@@ -49,13 +49,13 @@ fun AudioFilterSection(
         color = palette.textSecondary,
     )
     val attachNote = eq.attachNote
-    if (anyFxOn && !eq.attached && attachNote != null) {
+    if (anyFxOn && attachNote != null) {
         Spacer(modifier = Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
                 imageVector = PodsIcons.Warning,
                 contentDescription = null,
-                tint = PodsColors.Danger,
+                tint = if (eq.attached) palette.textSecondary else PodsColors.Danger,
                 modifier = Modifier.size(20.dp),
             )
             Spacer(modifier = Modifier.width(8.dp))

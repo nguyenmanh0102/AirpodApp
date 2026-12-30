@@ -33,8 +33,14 @@ data class EqPresetDef(
     /** Ánh xạ xuống 3 dải AirPods (0..100, 50 trung tính). */
     fun airPodsLevels(): Triple<Int, Int, Int> {
         fun avg(range: IntRange): Int {
-            val db = range.map { gainsDb[it] }.average().toFloat()
-            return (50f + db * 5f).roundToInt().coerceIn(0, 100)
+            val values = range.map { gainsDb[it] }
+            val average = values.average().toFloat()
+            val peak = values.maxByOrNull { kotlin.math.abs(it) } ?: average
+            // Trộn đỉnh để preset không bị trung bình hoá quá mềm
+            // khi rút 10 dải xuống Trầm/Trung/Cao; hệ số 6,5 thay
+            // 5 cũ giúp nghe khác rõ, vẫn kẹp trong 0..100 an toàn.
+            val db = average * 0.55f + peak * 0.45f
+            return (50f + db * 6.5f).roundToInt().coerceIn(0, 100)
         }
         return Triple(avg(0..3), avg(4..6), avg(7..9))
     }

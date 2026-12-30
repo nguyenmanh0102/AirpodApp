@@ -929,4 +929,8 @@
     <string name="diag_version_hint">%1$s · Журнал: нажмите 3 раза</string>
     <string name="diag_telegram_direct_note">Telegram не может прикрепить файл напрямую к @noname252513. Журнал сохранится в Download/Pods и откроется этот чат; прикрепите файл там.</string>
     <string name="diag_telegram_saved_guide">%1$s сохранён в Download/Pods. В чате с @noname252513 нажмите «прикрепить» и выберите этот файл.</string>
+    <string name="eq_intensity">EQ strength</string>
+    <string name="eq_intensity_sub">Higher is easier to hear. Lower it if the sound distorts.</string>
+    <string name="eq_status_music_session">Active on the music app session</string>
+    <string name="eq_status_global_only">Only attached to the global stream; this music app may bypass EQ. Keep Pods open, restart playback, or try another music app.</string>
 </resources>

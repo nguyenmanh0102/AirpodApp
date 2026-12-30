@@ -929,4 +929,8 @@
     <string name="diag_version_hint">%1$s · ਲੌਗ ਲਈ 3 ਵਾਰ ਟੈਪ ਕਰੋ</string>
     <string name="diag_telegram_direct_note">Telegram ਫਾਈਲ ਸਿੱਧੇ @noname252513 ਨੂੰ ਨੱਥੀ ਨਹੀਂ ਕਰ ਸਕਦਾ। ਲੌਗ Download/Pods ਵਿੱਚ ਸੰਭਾਲਿਆ ਜਾਵੇਗਾ ਅਤੇ ਉਹ ਚੈਟ ਖੁੱਲ੍ਹੇਗੀ; ਫਾਈਲ ਉੱਥੇ ਨੱਥੀ ਕਰੋ।</string>
     <string name="diag_telegram_saved_guide">%1$s Download/Pods ਵਿੱਚ ਸੰਭਾਲਿਆ ਗਿਆ। @noname252513 ਚੈਟ ਵਿੱਚ ਨੱਥੀ ਕਰੋ ਦਬਾ ਕੇ ਇਹ ਫਾਈਲ ਚੁਣੋ।</string>
+    <string name="eq_intensity">EQ strength</string>
+    <string name="eq_intensity_sub">Higher is easier to hear. Lower it if the sound distorts.</string>
+    <string name="eq_status_music_session">Active on the music app session</string>
+    <string name="eq_status_global_only">Only attached to the global stream; this music app may bypass EQ. Keep Pods open, restart playback, or try another music app.</string>
 </resources>

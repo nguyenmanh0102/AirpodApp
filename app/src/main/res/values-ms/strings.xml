@@ -929,4 +929,8 @@
     <string name="diag_version_hint">%1$s · Ketik 3 kali untuk log</string>
     <string name="diag_telegram_direct_note">Telegram tidak boleh melampirkan fail terus kepada @noname252513. Log akan disimpan ke Download/Pods dan sembang itu dibuka; lampirkan fail di sana.</string>
     <string name="diag_telegram_saved_guide">%1$s disimpan ke Download/Pods. Dalam sembang @noname252513, ketik lampir dan pilih fail ini.</string>
+    <string name="eq_intensity">EQ strength</string>
+    <string name="eq_intensity_sub">Higher is easier to hear. Lower it if the sound distorts.</string>
+    <string name="eq_status_music_session">Active on the music app session</string>
+    <string name="eq_status_global_only">Only attached to the global stream; this music app may bypass EQ. Keep Pods open, restart playback, or try another music app.</string>
 </resources>

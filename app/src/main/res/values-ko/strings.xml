@@ -929,4 +929,8 @@
     <string name="diag_version_hint">%1$s · 로그는 3번 탭</string>
     <string name="diag_telegram_direct_note">Telegram은 @noname252513에 파일을 직접 첨부할 수 없습니다. 로그를 Download/Pods에 저장하고 해당 채팅을 엽니다. 거기서 파일을 첨부하세요.</string>
     <string name="diag_telegram_saved_guide">%1$s을(를) Download/Pods에 저장했습니다. @noname252513 채팅에서 첨부를 눌러 이 파일을 선택하세요.</string>
+    <string name="eq_intensity">EQ strength</string>
+    <string name="eq_intensity_sub">Higher is easier to hear. Lower it if the sound distorts.</string>
+    <string name="eq_status_music_session">Active on the music app session</string>
+    <string name="eq_status_global_only">Only attached to the global stream; this music app may bypass EQ. Keep Pods open, restart playback, or try another music app.</string>
 </resources>

@@ -929,4 +929,8 @@
     <string name="diag_version_hint">%1$s · ログは3回タップ</string>
     <string name="diag_telegram_direct_note">Telegramでは@noname252513へ直接ファイルを添付できません。ログをDownload/Podsに保存してそのチャットを開きます。そこでファイルを添付してください。</string>
     <string name="diag_telegram_saved_guide">%1$sをDownload/Podsに保存しました。@noname252513のチャットで添付を押してこのファイルを選んでください。</string>
+    <string name="eq_intensity">EQ strength</string>
+    <string name="eq_intensity_sub">Higher is easier to hear. Lower it if the sound distorts.</string>
+    <string name="eq_status_music_session">Active on the music app session</string>
+    <string name="eq_status_global_only">Only attached to the global stream; this music app may bypass EQ. Keep Pods open, restart playback, or try another music app.</string>
 </resources>

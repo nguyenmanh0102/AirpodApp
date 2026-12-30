@@ -929,4 +929,8 @@
     <string name="diag_version_hint">%1$s · Ketuk 3 kali untuk log</string>
     <string name="diag_telegram_direct_note">Telegram tidak dapat melampirkan berkas langsung ke @noname252513. Log akan disimpan ke Download/Pods dan obrolan itu dibuka; lampirkan berkas di sana.</string>
     <string name="diag_telegram_saved_guide">%1$s disimpan ke Download/Pods. Di obrolan @noname252513, ketuk lampirkan dan pilih berkas ini.</string>
+    <string name="eq_intensity">EQ strength</string>
+    <string name="eq_intensity_sub">Higher is easier to hear. Lower it if the sound distorts.</string>
+    <string name="eq_status_music_session">Active on the music app session</string>
+    <string name="eq_status_global_only">Only attached to the global stream; this music app may bypass EQ. Keep Pods open, restart playback, or try another music app.</string>
 </resources>

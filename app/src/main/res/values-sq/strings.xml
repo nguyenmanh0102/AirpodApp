@@ -929,4 +929,8 @@
     <string name="diag_version_hint">%1$s · Prek 3 herë për regjistrin</string>
     <string name="diag_telegram_direct_note">Telegram nuk mund të bashkëngjisë skedar drejtpërdrejt te @noname252513. Regjistri do të ruhet në Download/Pods dhe biseda do të hapet; bashkëngjitni skedarin atje.</string>
     <string name="diag_telegram_saved_guide">%1$s u ruajt në Download/Pods. Në bisedën me @noname252513, prek bashkëngjit dhe zgjidh këtë skedar.</string>
+    <string name="eq_intensity">EQ strength</string>
+    <string name="eq_intensity_sub">Higher is easier to hear. Lower it if the sound distorts.</string>
+    <string name="eq_status_music_session">Active on the music app session</string>
+    <string name="eq_status_global_only">Only attached to the global stream; this music app may bypass EQ. Keep Pods open, restart playback, or try another music app.</string>
 </resources>

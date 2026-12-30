@@ -929,4 +929,8 @@
     <string name="diag_version_hint">%1$s · ലോഗിനായി 3 തവണ ടാപ്പ് ചെയ്യുക</string>
     <string name="diag_telegram_direct_note">Telegram-ന് ഫയൽ നേരിട്ട് @noname252513-ലേക്ക് ചേർക്കാനാവില്ല. ലോഗ് Download/Pods-ൽ സൂക്ഷിച്ച് ആ ചാറ്റ് തുറക്കും; ഫയൽ അവിടെ ചേർക്കുക.</string>
     <string name="diag_telegram_saved_guide">%1$s Download/Pods-ൽ സൂക്ഷിച്ചു. @noname252513 ചാറ്റിൽ അറ്റാച്ച് അമർത്തി ഈ ഫയൽ തിരഞ്ഞെടുക്കുക.</string>
+    <string name="eq_intensity">EQ strength</string>
+    <string name="eq_intensity_sub">Higher is easier to hear. Lower it if the sound distorts.</string>
+    <string name="eq_status_music_session">Active on the music app session</string>
+    <string name="eq_status_global_only">Only attached to the global stream; this music app may bypass EQ. Keep Pods open, restart playback, or try another music app.</string>
 </resources>

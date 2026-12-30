@@ -929,4 +929,8 @@
     <string name="diag_version_hint">%1$s · Πατήστε 3 φορές για αρχείο</string>
     <string name="diag_telegram_direct_note">Το Telegram δεν μπορεί να επισυνάψει αρχείο απευθείας στο @noname252513. Το αρχείο θα αποθηκευτεί στο Download/Pods και θα ανοίξει η συνομιλία· επισυνάψτε το εκεί.</string>
     <string name="diag_telegram_saved_guide">Το %1$s αποθηκεύτηκε στο Download/Pods. Στη συνομιλία με @noname252513 πατήστε επισύναψη και επιλέξτε αυτό το αρχείο.</string>
+    <string name="eq_intensity">EQ strength</string>
+    <string name="eq_intensity_sub">Higher is easier to hear. Lower it if the sound distorts.</string>
+    <string name="eq_status_music_session">Active on the music app session</string>
+    <string name="eq_status_global_only">Only attached to the global stream; this music app may bypass EQ. Keep Pods open, restart playback, or try another music app.</string>
 </resources>

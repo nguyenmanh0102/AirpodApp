@@ -929,4 +929,8 @@
     <string name="diag_version_hint">%1$s · 3-mal für Protokoll tippen</string>
     <string name="diag_telegram_direct_note">Telegram kann keine Datei direkt an @noname252513 anhängen. Das Protokoll wird in Download/Pods gespeichert und der Chat geöffnet; hängen Sie die Datei dort an.</string>
     <string name="diag_telegram_saved_guide">%1$s wurde in Download/Pods gespeichert. Tippen Sie im Chat mit @noname252513 auf Anhängen und wählen Sie diese Datei.</string>
+    <string name="eq_intensity">EQ strength</string>
+    <string name="eq_intensity_sub">Higher is easier to hear. Lower it if the sound distorts.</string>
+    <string name="eq_status_music_session">Active on the music app session</string>
+    <string name="eq_status_global_only">Only attached to the global stream; this music app may bypass EQ. Keep Pods open, restart playback, or try another music app.</string>
 </resources>

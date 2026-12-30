@@ -929,4 +929,8 @@
     <string name="diag_version_hint">%1$s · लॉगसाठी 3 वेळा टॅप करा</string>
     <string name="diag_telegram_direct_note">Telegram फाइल थेट @noname252513 ला जोडू शकत नाही. लॉग Download/Pods मध्ये जतन होईल आणि ती चॅट उघडेल; फाइल तिथे जोडा.</string>
     <string name="diag_telegram_saved_guide">%1$s Download/Pods मध्ये जतन झाले. @noname252513 चॅटमध्ये जोडा वर टॅप करून ही फाइल निवडा.</string>
+    <string name="eq_intensity">EQ strength</string>
+    <string name="eq_intensity_sub">Higher is easier to hear. Lower it if the sound distorts.</string>
+    <string name="eq_status_music_session">Active on the music app session</string>
+    <string name="eq_status_global_only">Only attached to the global stream; this music app may bypass EQ. Keep Pods open, restart playback, or try another music app.</string>
 </resources>

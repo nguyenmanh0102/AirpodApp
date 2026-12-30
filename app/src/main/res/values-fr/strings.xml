@@ -929,4 +929,8 @@
     <string name="diag_version_hint">%1$s · Touchez 3 fois pour le journal</string>
     <string name="diag_telegram_direct_note">Telegram ne peut pas joindre un fichier directement à @noname252513. Le journal sera enregistré dans Download/Pods et la discussion s’ouvrira ; joignez-y le fichier.</string>
     <string name="diag_telegram_saved_guide">%1$s a été enregistré dans Download/Pods. Dans la discussion avec @noname252513, touchez joindre et choisissez ce fichier.</string>
+    <string name="eq_intensity">EQ strength</string>
+    <string name="eq_intensity_sub">Higher is easier to hear. Lower it if the sound distorts.</string>
+    <string name="eq_status_music_session">Active on the music app session</string>
+    <string name="eq_status_global_only">Only attached to the global stream; this music app may bypass EQ. Keep Pods open, restart playback, or try another music app.</string>
 </resources>

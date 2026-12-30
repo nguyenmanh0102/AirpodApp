@@ -14,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import com.vmtt.podsfake.audio.GenericEqEngine
 import com.vmtt.podsfake.core.utils.GestureFeedback
 import com.vmtt.podsfake.data.LauncherIconSwitcher
 import com.vmtt.podsfake.i18n.PodsStrings
@@ -61,6 +62,9 @@ class PodsApplication: Application(), XposedServiceHelper.OnServiceListener, Def
 
     override fun onCreate() {
         PodsDiagnostics.init(this)
+        // Đăng ký nhận phiên hiệu ứng của app nhạc ngay từ đầu để
+        // không bỏ lỡ broadcast mở phiên trước khi người dùng mở EQ.
+        GenericEqEngine.initialize(this)
         LauncherIconSwitcher.init(this)
         PodsStrings.init(this)
         System.loadLibrary("hiddenapi")

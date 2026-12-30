@@ -53,16 +53,27 @@ import android.media.audiofx.Equalizer
 import android.media.audiofx.LoudnessEnhancer
 import android.media.audiofx.PresetReverb
 import android.media.audiofx.Virtualizer
+import android.media.AudioManager
+import android.media.AudioPlaybackConfiguration
 import android.util.Log
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlin.math.ln
+import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 private const val TAG = "PodsGenericEq"
 private const val PREFS = "pods_generic_eq"
 private const val DYNAMICS_RETRY_DELAY_MS = 60_000L
+// Ưu tiên cao để Pods giành quyền điều khiển hiệu ứng khi app nhạc
+// hoặc EQ hệ thống cũng tạo hiệu ứng trên cùng phiên. Mức 0 cũ dễ
+// bị hiệu ứng khác ghi đè, nhìn như đã bật nhưng nghe không khác.
+private const val EFFECT_PRIORITY = 1000
+// Trần an toàn cho mỗi dải EQ phần cứng: đủ mạnh để nghe rõ, vẫn
+// chừa khoảng trống tránh vỡ tiếng khi preset cộng lọc âm.
+private const val EQ_SAFE_LIMIT_MB = 1200
 
 data class GenericEqBand(
     val index: Int,
@@ -108,20 +119,26 @@ data class GenericEqState(
     val levelsMb: List<Int> = emptyList(),
     /** True khi đã gắn được ít nhất một bộ EQ vào luồng nhạc. */
     val attached: Boolean = false,
+    /** Độ mạnh EQ 50..180%; mặc định 140% để nghe khác rõ. */
+    val intensityPercent: Int = 140,
+    /** Số phiên hiệu ứng đang thật sự bật (đọc lại từ hệ thống). */
+    val attachedSessionCount: Int = 0,
+    /** Số phiên riêng của app nhạc, không tính luồng toàn cục 0. */
+    val musicSessionCount: Int = 0,
     /** Lý do chưa gắn được, hiện rõ trong giao diện thay vì im lặng. */
     val attachNote: String? = null,
     // Trình lọc âm: mỗi hiệu ứng bật/tắt + mức 0..100, lưu theo
     // thiết bị, mặc định tắt. Xử lý tín hiệu thật trên điện thoại.
     val fxBassEnabled: Boolean = false,
-    val fxBassLevel: Int = 40,
+    val fxBassLevel: Int = 55,
     val fxVirtualizerEnabled: Boolean = false,
-    val fxVirtualizerLevel: Int = 40,
+    val fxVirtualizerLevel: Int = 55,
     val fxLoudnessEnabled: Boolean = false,
-    val fxLoudnessLevel: Int = 30,
+    val fxLoudnessLevel: Int = 45,
     val fxDynamicsEnabled: Boolean = false,
-    val fxDynamicsLevel: Int = 40,
+    val fxDynamicsLevel: Int = 55,
     val fxReverbEnabled: Boolean = false,
-    val fxReverbLevel: Int = 20,
+    val fxReverbLevel: Int = 35,
     /** Hiệu ứng máy không hỗ trợ, hiện rõ thay vì im lặng. */
     val fxUnsupported: Set<String> = emptySet(),
     /** True khi DynamicsProcessing gốc bị từ chối và đường nén thay thế đang chạy. */
@@ -143,6 +160,11 @@ object GenericEqEngine {
 
     private var appContext: Context? = null
     private var receiverRegistered = false
+    private var playbackCallbackRegistered = false
+    // Phiên app nhạc công bố trước khi thiết bị kết nối/EQ bật vẫn
+    // được nhớ để gắn ngay khi cần, thay vì bỏ lỡ broadcast mở phiên.
+    private val announcedSessions = linkedSetOf<Int>()
+    private var lastApplySummary: String? = null
     private var activeMac: String? = null
     private val connectedKeys = linkedSetOf<String>()
 
@@ -192,14 +214,48 @@ object GenericEqEngine {
             when (intent.action) {
                 AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION -> {
                     Log.i(TAG, "audio session opened: $sessionId")
-                    if (activeMac != null) attachSession(sessionId)
+                    synchronized(this@GenericEqEngine) {
+                        announcedSessions += sessionId
+                        val mac = activeMac
+                        if (mac != null && needsEffects(readSaved(mac))) {
+                            attachSession(sessionId)
+                        }
+                    }
                 }
                 AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION -> {
                     Log.i(TAG, "audio session closed: $sessionId")
-                    releaseSession(sessionId)
+                    synchronized(this@GenericEqEngine) {
+                        announcedSessions -= sessionId
+                        releaseSession(sessionId)
+                        activeMac?.let { publish(readSaved(it)) }
+                    }
                 }
             }
         }
+    }
+
+    private val playbackCallback = object : AudioManager.AudioPlaybackCallback() {
+        override fun onPlaybackConfigChanged(
+            configs: MutableList<AudioPlaybackConfiguration>?,
+        ) {
+            synchronized(this@GenericEqEngine) {
+                val mac = activeMac ?: return
+                val settings = readSaved(mac)
+                if (!needsEffects(settings)) return
+                // Nhạc bắt đầu sau khi EQ đã bật: gắn lại toàn cục +
+                // mọi phiên app nhạc đã công bố và áp lại mức, tránh
+                // hiệu ứng bị hệ thống tắt khi đổi luồng phát.
+                attachGlobal()
+                applyToAll(settings)
+                publish(settings)
+            }
+        }
+    }
+
+    /** Đăng ký nhận phiên nhạc sớm ngay khi app khởi động. */
+    @Synchronized
+    fun initialize(context: Context) {
+        ensureContext(context)
     }
 
     /** Nạp cài đặt đã lưu của thiết bị để giao diện hiện đúng. */
@@ -213,7 +269,9 @@ object GenericEqEngine {
         val flow = flowFor(mac)
         if (flow.value.mac != mac || activeMac == null) {
             flow.value = next.copy(
-                attached = hasAttachedEffects() && activeMac == mac,
+                attached = hasEnabledEffects() && activeMac == mac,
+                attachedSessionCount = enabledSessionCount(),
+                musicSessionCount = musicSessionCount(),
                 attachNote = attachNoteFor(next),
             )
         }
@@ -306,7 +364,10 @@ object GenericEqEngine {
             (presetGainDb(preset, band.centerFreqHz) * 100).roundToInt()
                 .coerceIn(band.minLevelMb, band.maxLevelMb)
         }
+        // Chọn preset là ý muốn nghe ngay: tự bật EQ. Trước đây
+        // preset chỉ lưu mức, công tắc vẫn tắt nên nghe không khác.
         val current = readSaved(mac).copy(
+            enabled = true,
             presetId = preset.id,
             levelsMb = levels,
         )
@@ -326,7 +387,9 @@ object GenericEqEngine {
         val levels = normalizeLevels(readSaved(mac).levelsMb, bands)
             .toMutableList()
         levels[index] = levelMb.coerceIn(band.minLevelMb, band.maxLevelMb)
+        // Kéo dải cũng tự bật EQ để A/B nghe khác ngay.
         val current = readSaved(mac).copy(
+            enabled = true,
             presetId = GENERIC_EQ_PRESET_CUSTOM,
             levelsMb = levels,
         )
@@ -334,6 +397,19 @@ object GenericEqEngine {
         if (current.enabled && activeMac == mac) {
             attachGlobal()
         }
+        applyActiveOr(current)
+        publish(current)
+    }
+
+    /** Độ mạnh EQ riêng theo thiết bị, 50..180%. */
+    @Synchronized
+    fun setIntensity(context: Context, mac: String, percent: Int) {
+        ensureContext(context)
+        val current = readSaved(mac).copy(
+            intensityPercent = percent.coerceIn(50, 180),
+        )
+        save(current)
+        if (current.enabled && activeMac == mac) attachGlobal()
         applyActiveOr(current)
         publish(current)
     }
@@ -405,11 +481,23 @@ object GenericEqEngine {
                 true
             }.getOrDefault(false)
         }
+        if (!playbackCallbackRegistered) {
+            playbackCallbackRegistered = runCatching {
+                val audioManager = appContext!!.getSystemService(
+                    AudioManager::class.java,
+                )
+                audioManager?.registerAudioPlaybackCallback(
+                    playbackCallback,
+                    Handler(Looper.getMainLooper()),
+                )
+                audioManager != null
+            }.getOrDefault(false)
+        }
     }
 
     private fun attachGlobal() {
         if (!equalizers.containsKey(0)) {
-            runCatching { Equalizer(0, 0) }
+            runCatching { Equalizer(EFFECT_PRIORITY, 0) }
                 .onSuccess { eq ->
                     equalizers[0] = eq
                     Log.i(
@@ -425,12 +513,13 @@ object GenericEqEngine {
         // Lọc âm AirPods không cần EQ 10 dải: vẫn thử gắn năm hiệu
         // ứng ngay cả khi Equalizer toàn cục bị máy chặn.
         attachFx(0)
+        announcedSessions.toList().forEach { attachSession(it) }
         if (hasAttachedEffects()) globalAttachError = null
     }
 
     private fun attachSession(sessionId: Int) {
         if (!equalizers.containsKey(sessionId)) {
-            runCatching { Equalizer(0, sessionId) }
+            runCatching { Equalizer(EFFECT_PRIORITY, sessionId) }
                 .onSuccess { equalizers[sessionId] = it }
                 .onFailure { Log.w(TAG, "session Equalizer failed", it) }
         }
@@ -468,12 +557,12 @@ object GenericEqEngine {
      */
     private fun attachFx(sessionId: Int) {
         if (!bassBoosts.containsKey(sessionId)) {
-            runCatching { BassBoost(0, sessionId) }
+            runCatching { BassBoost(EFFECT_PRIORITY, sessionId) }
                 .onSuccess { bassBoosts[sessionId] = it; fxUnsupported -= "bass" }
                 .onFailure { fxUnsupported += "bass" }
         }
         if (!virtualizers.containsKey(sessionId)) {
-            runCatching { Virtualizer(0, sessionId) }
+            runCatching { Virtualizer(EFFECT_PRIORITY, sessionId) }
                 .onSuccess { virtualizers[sessionId] = it; fxUnsupported -= "virtualizer" }
                 .onFailure { fxUnsupported += "virtualizer" }
         }
@@ -483,15 +572,23 @@ object GenericEqEngine {
                 .onFailure { fxUnsupported += "loudness" }
         }
         if (!reverbs.containsKey(sessionId)) {
-            runCatching { PresetReverb(0, sessionId) }
+            runCatching { PresetReverb(EFFECT_PRIORITY, sessionId) }
                 .onSuccess { reverbs[sessionId] = it; fxUnsupported -= "reverb" }
                 .onFailure { fxUnsupported += "reverb" }
         }
         if (!dynamicsProcessors.containsKey(sessionId)) {
             val lastFailureAt = dynamicsFailureAtMs[sessionId]
+            // Đã có LoudnessEnhancer cho đường nén thay thế thì
+            // không thử lại DynamicsProcessing gốc trên cùng một
+            // phiên nữa: log 2026-12-30 cho thấy hết 60 giây app
+            // lại thử và ghi thêm một lỗi unsupported dù fallback
+            // đang chạy. Phiên âm thanh mới vẫn được thử gốc lại
+            // vì dynamicsFailureAtMs bị xoá khi đóng phiên. Chỉ
+            // khi không có đường thay thế mới thử lại sau 60 giây.
             val retryAllowed = lastFailureAt == null ||
-                System.currentTimeMillis() - lastFailureAt >=
-                DYNAMICS_RETRY_DELAY_MS
+                (loudnessEnhancers.isEmpty() &&
+                    System.currentTimeMillis() - lastFailureAt >=
+                    DYNAMICS_RETRY_DELAY_MS)
             if (retryAllowed) {
                 runCatching { createDynamics(sessionId) }
                     .onSuccess {
@@ -546,7 +643,7 @@ object GenericEqEngine {
         var last: Throwable? = null
         for ((index, config) in configs.withIndex()) {
             try {
-                return DynamicsProcessing(0, sessionId, config).also {
+                return DynamicsProcessing(EFFECT_PRIORITY, sessionId, config).also {
                     Log.i(TAG, "DynamicsProcessing attached session=$sessionId config=$index")
                 }
             } catch (t: Throwable) {
@@ -565,9 +662,10 @@ object GenericEqEngine {
         bassBoosts.values.forEach { fx ->
             runCatching {
                 if (fx.strengthSupported) {
-                    fx.setStrength(
-                        (settings.fxBassLevel * 10).toShort(),
-                    )
+                    // Đường cong căn bậc hai: mức 40% cũ chỉ đạt
+                    // 400/1000 nên trầm rất nhẹ; nay 40% đạt khoảng
+                    // 632/1000, 100% vẫn trần 1000 an toàn.
+                    fx.setStrength(strengthForLevel(settings.fxBassLevel))
                 }
                 fx.enabled = active && settings.fxBassEnabled
             }.onFailure { fxUnsupported += "bass" }
@@ -575,8 +673,11 @@ object GenericEqEngine {
         virtualizers.values.forEach { fx ->
             runCatching {
                 if (fx.strengthSupported) {
+                    // Âm trường ảo cũng dùng đường cong mạnh ở mức
+                    // thấp/trung bình, trần 900 để tránh rỗng tiếng.
                     fx.setStrength(
-                        (settings.fxVirtualizerLevel * 10).toShort(),
+                        (strengthForLevel(settings.fxVirtualizerLevel)
+                            .toInt() * 9 / 10).toShort(),
                     )
                 }
                 fx.enabled = active && settings.fxVirtualizerEnabled
@@ -591,12 +692,12 @@ object GenericEqEngine {
         }
         loudnessEnhancers.values.forEach { fx ->
             runCatching {
-                // Mức 0..100 -> tăng độ lớn 0..10 dB. Khi nén thay
+                // Mức 0..100 -> tăng độ lớn 0..15 dB. Khi nén thay
                 // thế đang chạy, cộng thêm gain nén đã tính theo mức
                 // nhạc; hai hiệu ứng dùng chung một LoudnessEnhancer
                 // nên không mở thêm phiên hiệu ứng thứ hai.
                 val loudnessGain = if (settings.fxLoudnessEnabled) {
-                    settings.fxLoudnessLevel * 10
+                    settings.fxLoudnessLevel * 15
                 } else {
                     0
                 }
@@ -614,12 +715,17 @@ object GenericEqEngine {
         }
         reverbs.values.forEach { fx ->
             runCatching {
+                // Android chỉ cho chọn phòng, không cho mức ướt/khô.
+                // Hạ ngưỡng để mức mặc định 20% đã nghe thấy phòng
+                // vừa thay vì phòng nhỏ gần như không khác.
                 fx.preset = when {
-                    settings.fxReverbLevel < 34 ->
+                    settings.fxReverbLevel < 12 ->
                         PresetReverb.PRESET_SMALLROOM
-                    settings.fxReverbLevel < 67 ->
+                    settings.fxReverbLevel < 55 ->
                         PresetReverb.PRESET_MEDIUMROOM
-                    else -> PresetReverb.PRESET_LARGEROOM
+                    settings.fxReverbLevel < 85 ->
+                        PresetReverb.PRESET_LARGEROOM
+                    else -> PresetReverb.PRESET_LARGEHALL
                 }
                 fx.enabled = active && settings.fxReverbEnabled
             }.onFailure { fxUnsupported += "reverb" }
@@ -655,7 +761,7 @@ object GenericEqEngine {
         if (dynamicsFallbackGainMb == 0) {
             // Gain bù ban đầu để bật lên nghe khác ngay cả khi chưa
             // đo được mức nhạc; vòng gain-riding sẽ chỉnh tiếp.
-            dynamicsFallbackGainMb = settings.fxDynamicsLevel * 3
+            dynamicsFallbackGainMb = settings.fxDynamicsLevel * 5
         }
         if (!dynamicsFallbackLogged) {
             dynamicsFallbackLogged = true
@@ -753,18 +859,18 @@ object GenericEqEngine {
         // để test, ghi rõ là chế độ thay thế trong giao diện/log.
         val threshold = 0.72f - level * 0.0035f
         val measured = dynamicsFallbackLevel
-        val makeupMb = level * 4
+        val makeupMb = level * 6
         val reductionMb = if (measured > threshold) {
-            ((measured - threshold) * level * 22f).toInt()
+            ((measured - threshold) * level * 34f).toInt()
         } else {
             0
         }
-        val targetMb = (makeupMb - reductionMb).coerceIn(-900, 700)
+        val targetMb = (makeupMb - reductionMb).coerceIn(-1100, 900)
         // Làm mượt để tránh bơm gain giật cục.
         dynamicsFallbackGainMb +=
             ((targetMb - dynamicsFallbackGainMb) * 0.45f).toInt()
         val loudnessGain = if (settings.fxLoudnessEnabled) {
-            settings.fxLoudnessLevel * 10
+            settings.fxLoudnessLevel * 15
         } else {
             0
         }
@@ -794,11 +900,16 @@ object GenericEqEngine {
                     val freqHz = runCatching {
                         eq.getCenterFreq(i.toShort()) / 1000
                     }.getOrDefault(0)
-                    val level = if (freqHz > 0) {
-                        interpolateMb(freqHz, GENERIC_EQ_UI_FREQS_HZ, levels)
+                    val baseLevel = if (freqHz > 0) {
+                        peakPreservingMb(freqHz, levels)
                     } else {
                         levels.getOrElse(i) { 0 }
-                    }.coerceIn(min, max)
+                    }
+                    val level = (baseLevel * settings.intensityPercent / 100)
+                        .coerceIn(
+                            maxOf(min, -EQ_SAFE_LIMIT_MB),
+                            minOf(max, EQ_SAFE_LIMIT_MB),
+                        )
                     eq.setBandLevel(i.toShort(), level.toShort())
                 }
                 eq.enabled = settings.enabled &&
@@ -810,6 +921,79 @@ object GenericEqEngine {
             }
         }
         applyFx(settings)
+        logApplySummary(settings)
+    }
+
+    private fun strengthForLevel(level: Int): Short =
+        (sqrt(level.coerceIn(0, 100) / 100f) * 1000f)
+            .roundToInt().coerceIn(0, 1000).toShort()
+
+    /**
+     * Nội suy giữ đỉnh: EQ hệ thống thường chỉ 5 dải, lấy đúng một
+     * điểm tại tần số trung tâm làm preset 10 dải bị mềm đi. Lấy
+     * mẫu quanh dải phần cứng và trộn đỉnh gần nhất để bass/treble
+     * nghe rõ hơn, vẫn theo đúng đường cong người dùng đã chọn.
+     */
+    private fun peakPreservingMb(freqHz: Int, levelsMb: List<Int>): Int {
+        val center = interpolateMb(freqHz, GENERIC_EQ_UI_FREQS_HZ, levelsMb)
+        val samples = listOf(0.68f, 0.84f, 1f, 1.2f, 1.45f).map { ratio ->
+            interpolateMb(
+                (freqHz * ratio).roundToInt().coerceAtLeast(20),
+                GENERIC_EQ_UI_FREQS_HZ,
+                levelsMb,
+            )
+        }
+        val peak = samples.maxByOrNull { abs(it) } ?: center
+        return (center * 0.35f + peak * 0.65f).roundToInt()
+    }
+
+    private fun enabledSessionCount(): Int {
+        val sessions = linkedSetOf<Int>()
+        equalizers.forEach { (id, fx) ->
+            if (runCatching { fx.enabled }.getOrDefault(false)) sessions += id
+        }
+        listOf(
+            bassBoosts, virtualizers, loudnessEnhancers,
+            reverbs, dynamicsProcessors,
+        ).forEach { map ->
+            map.forEach { (id, fx) ->
+                if (runCatching { fx.enabled }.getOrDefault(false)) {
+                    sessions += id
+                }
+            }
+        }
+        return sessions.size
+    }
+
+    private fun musicSessionCount(): Int =
+        announcedSessions.count { id ->
+            equalizers[id]?.let {
+                runCatching { it.enabled }.getOrDefault(false)
+            } == true || bassBoosts[id]?.let {
+                runCatching { it.enabled }.getOrDefault(false)
+            } == true || loudnessEnhancers[id]?.let {
+                runCatching { it.enabled }.getOrDefault(false)
+            } == true
+        }
+
+    private fun hasEnabledEffects(): Boolean = enabledSessionCount() > 0
+
+    private fun logApplySummary(settings: GenericEqState) {
+        if (!needsEffects(settings) || activeMac != settings.mac) return
+        val summary = "EQ apply enabled=${settings.enabled} " +
+            "preset=${settings.presetId} intensity=${settings.intensityPercent} " +
+            "sessions=${enabledSessionCount()} " +
+            "musicSessions=${musicSessionCount()} " +
+            "fx bass=${settings.fxBassEnabled}/${settings.fxBassLevel} " +
+            "virt=${settings.fxVirtualizerEnabled}/${settings.fxVirtualizerLevel} " +
+            "loud=${settings.fxLoudnessEnabled}/${settings.fxLoudnessLevel} " +
+            "dyn=${settings.fxDynamicsEnabled}/${settings.fxDynamicsLevel} " +
+            "reverb=${settings.fxReverbEnabled}/${settings.fxReverbLevel}"
+        if (summary != lastApplySummary) {
+            lastApplySummary = summary
+            Log.i(TAG, summary)
+            com.vmtt.podsfake.utils.PodsDiagnostics.log("EQ", summary)
+        }
     }
 
     private fun publish(settings: GenericEqState) {
@@ -817,7 +1001,9 @@ object GenericEqEngine {
         flowFor(settings.mac).value = settings.copy(
             bands = bands,
             levelsMb = normalizeLevels(settings.levelsMb, bands),
-            attached = hasAttachedEffects() && activeMac == settings.mac,
+            attached = hasEnabledEffects() && activeMac == settings.mac,
+            attachedSessionCount = enabledSessionCount(),
+            musicSessionCount = musicSessionCount(),
             attachNote = attachNoteFor(settings),
             fxUnsupported = fxUnsupported.toSet(),
             fxDynamicsFallbackActive = settings.fxDynamicsEnabled &&
@@ -875,7 +1061,9 @@ object GenericEqEngine {
 
     private fun attachNoteFor(settings: GenericEqState): String? = when {
         !needsEffects(settings) -> null
-        hasAttachedEffects() -> null
+        activeMac != settings.mac -> null
+        musicSessionCount() > 0 -> tr(R.string.eq_status_music_session)
+        hasEnabledEffects() -> tr(R.string.eq_status_global_only)
         else -> tr(R.string.ui_b23c40b7ba) +
             (globalAttachError?.let { " ($it)" } ?: "") +
             tr(R.string.ui_cfc790bc67)
@@ -1006,32 +1194,34 @@ object GenericEqEngine {
             enabled = enabled,
             presetId = presetId,
             levelsMb = migrated,
+            intensityPercent = prefs?.getInt("$mac.intensity", 140)
+                ?.coerceIn(50, 180) ?: 140,
             fxBassEnabled = prefs?.getBoolean("$mac.fx.bass.on", false)
                 ?: false,
-            fxBassLevel = prefs?.getInt("$mac.fx.bass.level", 40) ?: 40,
+            fxBassLevel = prefs?.getInt("$mac.fx.bass.level", 55) ?: 55,
             fxVirtualizerEnabled = prefs?.getBoolean(
                 "$mac.fx.virtualizer.on", false,
             ) ?: false,
             fxVirtualizerLevel = prefs?.getInt(
-                "$mac.fx.virtualizer.level", 40,
-            ) ?: 40,
+                "$mac.fx.virtualizer.level", 55,
+            ) ?: 55,
             fxLoudnessEnabled = prefs?.getBoolean(
                 "$mac.fx.loudness.on", false,
             ) ?: false,
             fxLoudnessLevel = prefs?.getInt(
-                "$mac.fx.loudness.level", 30,
-            ) ?: 30,
+                "$mac.fx.loudness.level", 45,
+            ) ?: 45,
             fxDynamicsEnabled = prefs?.getBoolean(
                 "$mac.fx.dynamics.on", false,
             ) ?: false,
             fxDynamicsLevel = prefs?.getInt(
-                "$mac.fx.dynamics.level", 40,
-            ) ?: 40,
+                "$mac.fx.dynamics.level", 55,
+            ) ?: 55,
             fxReverbEnabled = prefs?.getBoolean(
                 "$mac.fx.reverb.on", false,
             ) ?: false,
-            fxReverbLevel = prefs?.getInt("$mac.fx.reverb.level", 20)
-                ?: 20,
+            fxReverbLevel = prefs?.getInt("$mac.fx.reverb.level", 35)
+                ?: 35,
         )
     }
 
@@ -1044,6 +1234,7 @@ object GenericEqEngine {
                 "${settings.mac}.levels",
                 settings.levelsMb.joinToString(","),
             )
+            ?.putInt("${settings.mac}.intensity", settings.intensityPercent)
             ?.putBoolean("${settings.mac}.fx.bass.on", settings.fxBassEnabled)
             ?.putInt("${settings.mac}.fx.bass.level", settings.fxBassLevel)
             ?.putBoolean(

@@ -929,4 +929,8 @@
     <string name="diag_version_hint">%1$s · Dnevnik: tapnite 3-krat</string>
     <string name="diag_telegram_direct_note">Telegram ne more datoteke neposredno priložiti @noname252513. Dnevnik bo shranjen v Download/Pods in klepet se bo odprl; datoteko priložite tam.</string>
     <string name="diag_telegram_saved_guide">%1$s je shranjen v Download/Pods. V klepetu z @noname252513 tapnite priloži in izberite to datoteko.</string>
+    <string name="eq_intensity">EQ strength</string>
+    <string name="eq_intensity_sub">Higher is easier to hear. Lower it if the sound distorts.</string>
+    <string name="eq_status_music_session">Active on the music app session</string>
+    <string name="eq_status_global_only">Only attached to the global stream; this music app may bypass EQ. Keep Pods open, restart playback, or try another music app.</string>
 </resources>
