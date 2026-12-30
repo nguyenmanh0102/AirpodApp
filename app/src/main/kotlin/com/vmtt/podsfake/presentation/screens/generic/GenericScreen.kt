@@ -549,11 +549,10 @@ private fun GenericHomeTab(
 }
 
 /**
- * EQ cho thiết bị hãng khác: thẻ chỉ xem để vuốt qua không ấn
- * nhầm, chạm vào biểu đồ mới mở popup/bảng dưới để chỉnh preset,
- * EQ tham số, visualization và trình lọc âm.
+ * EQ cho thiết bị hãng khác: toàn bộ tuỳ chỉnh hiện thẳng trên
+ * tab, không popup. Chọn preset, kéo biểu đồ, Độ mạnh EQ và
+ * trình lọc âm đều áp dụng ngay tức thì.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun GenericEqCard(
     uiState: GenericUiState,
@@ -561,55 +560,14 @@ private fun GenericEqCard(
 ) {
     val eq = uiState.eq
     val palette = podsPalette()
-    var showEqSheet by remember { mutableStateOf(false) }
-
-    @Composable
-    fun EqGraph(interactive: Boolean) {
-        PodsEqGraph(
-            freqLabels = eq.bands.map { band ->
-                if (band.centerFreqHz >= 1000) {
-                    "${band.centerFreqHz / 1000}k"
-                } else {
-                    "${band.centerFreqHz}"
-                }
-            },
-            detailLabels = eq.bands.map { band ->
-                if (band.centerFreqHz >= 1000) {
-                    "${band.centerFreqHz / 1000} kHz"
-                } else {
-                    "${band.centerFreqHz} Hz"
-                }
-            },
-            levelsDb = eq.bands.map { band ->
-                eq.levelsMb.getOrElse(band.index) { 0 } / 100f
-            },
-            minDb = (eq.bands.firstOrNull()?.minLevelMb ?: -1500) / 100f,
-            maxDb = (eq.bands.firstOrNull()?.maxLevelMb ?: 1500) / 100f,
-            onLevelChange = { index, levelDb ->
-                viewModel.setEqBandLevel(index, (levelDb * 100).toInt())
-            },
-            interactive = interactive,
-            visualizationActive = interactive == showEqSheet,
-        )
-    }
 
     Column {
-        // Ghi chú nằm sát ngay dưới chữ EQ, không phải dưới biểu đồ.
         Text(
             text = "EQ",
             fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
             color = palette.textSecondary,
-            modifier = Modifier.padding(start = 16.dp),
-        )
-        Spacer(modifier = Modifier.height(3.dp))
-        Text(
-            text = tr(R.string.eq_tap_more_filters),
-            fontSize = 12.sp,
-            color = palette.textSecondary,
-            modifier = Modifier
-                .padding(start = 16.dp, bottom = 8.dp)
-                .clickable { showEqSheet = true },
+            modifier = Modifier.padding(start = 16.dp, bottom = 8.dp),
         )
         PodsCard {
             PodsToggleRow(
@@ -641,53 +599,55 @@ private fun GenericEqCard(
                 }
             }
             Spacer(modifier = Modifier.height(12.dp))
-            // Chỉ xem: lớp chạm phủ toàn biểu đồ, vuốt dọc qua thẻ
-            // vẫn cuộn trang, không kéo nhầm điểm nút EQ.
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
-                    .clickable { showEqSheet = true },
-            ) {
-                EqGraph(interactive = false)
-            }
-        }
-    }
-
-    if (showEqSheet) {
-        PodsOptionSheet(
-            onDismiss = { showEqSheet = false },
-            title = "EQ",
-        ) {
-            // PodsOptionSheet đã cuộn toàn bộ nội dung popup. Không
-            // lồng thêm verticalScroll ở đây: cột con sẽ bị đo với
-            // chiều cao tối đa vô hạn và Compose sập ngay khi mở EQ.
-            Column(modifier = Modifier.fillMaxWidth()) {
-                EqPresetPicker(
-                    selectedPresetId = eq.presetId,
-                    onSelect = { viewModel.setEqPreset(it) },
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                EqGraph(interactive = true)
-                PodsSliderRow(
-                    title = tr(R.string.eq_intensity),
-                    value = eq.intensityPercent.toFloat(),
-                    valueRange = 50f..180f,
-                    valueLabel = "${eq.intensityPercent}%",
-                    onValueChange = {
-                        viewModel.setEqIntensity(it.toInt())
-                    },
-                )
-                Spacer(modifier = Modifier.height(14.dp))
-                PodsDivider()
-                Spacer(modifier = Modifier.height(10.dp))
-                AudioFilterSection(
-                    eq = eq,
-                    onChange = { effect, on, level ->
-                        viewModel.setEqFx(effect, on, level)
-                    },
-                )
-            }
+            EqPresetPicker(
+                selectedPresetId = eq.presetId,
+                onSelect = { viewModel.setEqPreset(it) },
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            PodsEqGraph(
+                freqLabels = eq.bands.map { band ->
+                    if (band.centerFreqHz >= 1000) {
+                        "${band.centerFreqHz / 1000}k"
+                    } else {
+                        "${band.centerFreqHz}"
+                    }
+                },
+                detailLabels = eq.bands.map { band ->
+                    if (band.centerFreqHz >= 1000) {
+                        "${band.centerFreqHz / 1000} kHz"
+                    } else {
+                        "${band.centerFreqHz} Hz"
+                    }
+                },
+                levelsDb = eq.bands.map { band ->
+                    eq.levelsMb.getOrElse(band.index) { 0 } / 100f
+                },
+                minDb = (eq.bands.firstOrNull()?.minLevelMb ?: -1500) / 100f,
+                maxDb = (eq.bands.firstOrNull()?.maxLevelMb ?: 1500) / 100f,
+                onLevelChange = { index, levelDb ->
+                    viewModel.setEqBandLevel(index, (levelDb * 100).toInt())
+                },
+                interactive = true,
+                visualizationActive = true,
+            )
+            PodsSliderRow(
+                title = tr(R.string.eq_intensity),
+                value = eq.intensityPercent.toFloat(),
+                valueRange = 50f..180f,
+                valueLabel = "${eq.intensityPercent}%",
+                onValueChange = {
+                    viewModel.setEqIntensity(it.toInt())
+                },
+            )
+            Spacer(modifier = Modifier.height(14.dp))
+            PodsDivider()
+            Spacer(modifier = Modifier.height(10.dp))
+            AudioFilterSection(
+                eq = eq,
+                onChange = { effect, on, level ->
+                    viewModel.setEqFx(effect, on, level)
+                },
+            )
         }
     }
 }

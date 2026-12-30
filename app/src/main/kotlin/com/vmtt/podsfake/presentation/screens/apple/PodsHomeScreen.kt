@@ -134,7 +134,6 @@ fun PodsScreen(
     navigateToHearingAid: () -> Unit,
     navigateToLeftLongPress: () -> Unit,
     navigateToRightLongPress: () -> Unit,
-    navigateToEqualizer: () -> Unit,
     navigateToHeadTracking: () -> Unit,
     navigateToAccessibility: () -> Unit,
     navigateToVersion: () -> Unit,
@@ -184,9 +183,10 @@ fun PodsScreen(
                         )
                         PodsTab.AUDIO -> PodsAudioTab(
                             uiState = uiState,
-                            macAddress = macAddress?.value,
                             setControlCommandBoolean = setControlCommandBoolean,
-                            navigateToEqualizer = navigateToEqualizer,
+                            setCustomEqEnabled = viewModel::setCustomEqEnabled,
+                            setCustomEq = viewModel::setCustomEq,
+                            setAudioFilterFx = viewModel::setAudioFilterFx,
                             navigateToMicrophoneSettings = navigateToMicrophoneSettings,
                             navigateToHeadTracking = navigateToHeadTracking
                         )
@@ -678,9 +678,10 @@ private fun PodsHomeTab(
 @Composable
 private fun PodsAudioTab(
     uiState: AppleUiState,
-    macAddress: String?,
     setControlCommandBoolean: (ControlCommandIdentifier, Boolean) -> Unit,
-    navigateToEqualizer: () -> Unit,
+    setCustomEqEnabled: (Boolean) -> Unit,
+    setCustomEq: (Int, Int, Int) -> Unit,
+    setAudioFilterFx: (String, Boolean, Int) -> Unit,
     navigateToMicrophoneSettings: () -> Unit,
     navigateToHeadTracking: () -> Unit
 ) {
@@ -698,9 +699,22 @@ private fun PodsAudioTab(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item(key = "title") {
-            PodsLargeTitle(title = tr(R.string.ui_ad94243053), subtitle = tr(R.string.ui_786562c244))
+            PodsLargeTitle(title = tr(R.string.ui_ad94243053))
         }
-        item(key = "toggles") {
+        // Toàn bộ EQ + trình lọc âm hiện thẳng trên tab, không
+        // popup, áp dụng ngay khi chạm/kéo/chọn.
+        item(key = "eq") {
+            EqualizerContent(
+                uiState = uiState,
+                setCustomEqEnabled = setCustomEqEnabled,
+                setCustomEq = setCustomEq,
+                setAudioFilterFx = setAudioFilterFx,
+                showAirPodsEq = customEq,
+            )
+        }
+        if (baseCapabilities.contains(BaseCapability.ADAPTIVE_VOLUME) ||
+            baseCapabilities.contains(BaseCapability.CONVERSATION_AWARENESS)
+        ) item(key = "toggles") {
             Column {
                 PodsGroupLabel(tr(R.string.ui_d2ede3fc5d))
                 PodsCard {
@@ -741,48 +755,10 @@ private fun PodsAudioTab(
                 }
             }
         }
-        item(key = "quality") {
-            PodsAudioQualitySection(
-                macAddress = macAddress,
-                connectionState = uiState.connectionState,
-                adaptiveVolumeOn = if (
-                    baseCapabilities.contains(BaseCapability.ADAPTIVE_VOLUME)
-                ) {
-                    state.controlStates[ControlCommandIdentifier.ADAPTIVE_VOLUME_CONFIG]
-                        ?.getOrNull(0) == 0x01.toByte()
-                } else null,
-                conversationOn = if (
-                    baseCapabilities.contains(BaseCapability.CONVERSATION_AWARENESS)
-                ) {
-                    state.controlStates[ControlCommandIdentifier.CONVERSATION_DETECT_CONFIG]
-                        ?.getOrNull(0) == 0x01.toByte()
-                } else null,
-                onToggleAdaptiveVolume = { checked ->
-                    setControlCommandBoolean(
-                        ControlCommandIdentifier.ADAPTIVE_VOLUME_CONFIG, checked
-                    )
-                },
-                onToggleConversation = { checked ->
-                    setControlCommandBoolean(
-                        ControlCommandIdentifier.CONVERSATION_DETECT_CONFIG, checked
-                    )
-                }
-            )
-        }
         item(key = "more") {
             Column {
                 PodsGroupLabel(tr(R.string.ui_cc88682f18))
                 PodsCard {
-                    if (customEq) {
-                        PodsRow(
-                            title = tr(R.string.ui_5f0e353b9f),
-                            subtitle = tr(R.string.ui_1daf6fe675),
-                            icon = PodsIcons.EqSliders,
-                            iconTint = PodsColors.ElectricBlue,
-                            onClick = navigateToEqualizer
-                        )
-                        PodsDivider()
-                    }
                     PodsRow(
                         title = tr(R.string.ui_056ba157b3),
                         subtitle = tr(R.string.ui_e94450350d),

@@ -50,22 +50,6 @@ import com.vmtt.podsfake.presentation.viewmodel.AppleUiState
 import com.vmtt.podsfake.presentation.viewmodel.AppleViewModel
 import kotlin.math.roundToInt
 
-@Composable
-fun EqualizerRoute(
-    viewModel: AppleViewModel,
-    navigateBack: (() -> Unit)?
-) {
-    val uiState by viewModel.uiState.collectAsState()
-
-    EqualizerScreen(
-        uiState = uiState,
-        navigateBack = navigateBack,
-        setCustomEqEnabled = viewModel::setCustomEqEnabled,
-        setCustomEq = viewModel::setCustomEq,
-        setAudioFilterFx = viewModel::setAudioFilterFx
-    )
-}
-
 // Preset dùng chung thư viện EqPresetCatalog, ánh xạ xuống
 // Trầm/Trung/Cao khi áp dụng cho AirPods.
 
@@ -81,9 +65,41 @@ fun EqualizerScreen(
     setCustomEq: (Int, Int, Int) -> Unit,
     setAudioFilterFx: (String, Boolean, Int) -> Unit = { _, _, _ -> }
 ) {
+    val scrollState = rememberScrollState()
+    PodsDeepScaffold(
+        title = stringResource(R.string.equalizer),
+        navigateBack = navigateBack
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(scrollState)
+        ) {
+            EqualizerContent(
+                uiState = uiState,
+                setCustomEqEnabled = setCustomEqEnabled,
+                setCustomEq = setCustomEq,
+                setAudioFilterFx = setAudioFilterFx,
+            )
+            Spacer(modifier = Modifier.height(24.dp))
+        }
+    }
+}
+
+/**
+ * Toàn bộ tuỳ chỉnh EQ + trình lọc âm hiện thẳng trên Tab Âm
+ * thanh, không popup/màn hình riêng. Mọi thay đổi áp dụng ngay.
+ */
+@Composable
+fun EqualizerContent(
+    uiState: AppleUiState,
+    setCustomEqEnabled: (Boolean) -> Unit,
+    setCustomEq: (Int, Int, Int) -> Unit,
+    setAudioFilterFx: (String, Boolean, Int) -> Unit = { _, _, _ -> },
+    showAirPodsEq: Boolean = true,
+) {
     val state = uiState.state
     val customEq = state.customEq
-    val scrollState = rememberScrollState()
     val context = LocalContext.current
     var selectedPreset by remember {
         mutableStateOf(
@@ -101,15 +117,7 @@ fun EqualizerScreen(
             .edit().putString(EQ_PRESET_KEY, id).apply()
     }
 
-    PodsDeepScaffold(
-        title = stringResource(R.string.equalizer),
-        navigateBack = navigateBack
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(scrollState)
-        ) {
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             val height = 200.dp
             val maxOffset = with(LocalDensity.current) { height.toPx() } / 2
 
@@ -170,6 +178,7 @@ fun EqualizerScreen(
 
             val enabled = customEq.isEnabled()
 
+            if (showAirPodsEq) {
             PodsSection(title = tr(R.string.ui_baacf1bebf)) {
                 PodsChoiceRow(
                     title = tr(R.string.ui_a8e308c4b1),
@@ -247,8 +256,10 @@ fun EqualizerScreen(
                 }
             }
 
+            }
+
             // Trình lọc âm phía điện thoại cho AirPods: một nơi duy
-            // nhất trong màn hình EQ, lưu riêng cho AirPods này.
+            // nhất ngay trên Tab Âm thanh, lưu riêng cho AirPods này.
             PodsSection {
                 AudioFilterSection(
                     eq = uiState.audioFilter,
@@ -256,8 +267,6 @@ fun EqualizerScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
-        }
     }
 }
 

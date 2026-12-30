@@ -29,7 +29,6 @@ import com.vmtt.podsfake.presentation.screens.generic.GenericRoute
 import com.vmtt.podsfake.presentation.screens.apple.AccessibilitySettingsScreen
 import com.vmtt.podsfake.presentation.screens.apple.AppleSettingsRoute
 import com.vmtt.podsfake.presentation.screens.apple.CallControlScreen
-import com.vmtt.podsfake.presentation.screens.apple.EqualizerRoute
 import com.vmtt.podsfake.presentation.screens.apple.HeadTrackingScreen
 import com.vmtt.podsfake.presentation.screens.apple.HearingAidAdjustmentsScreen
 import com.vmtt.podsfake.presentation.screens.apple.HearingAidScreen
@@ -186,7 +185,6 @@ fun RenderScreenContent(
                     navigateToHearingAid = { navigate(Screen.HearingAid(macAddress)) },
                     navigateToLeftLongPress = { navigate(Screen.LongPress(macAddress, left)) },
                     navigateToRightLongPress = { navigate(Screen.LongPress(macAddress, right)) },
-                    navigateToEqualizer = { navigate(Screen.Equalizer(macAddress)) },
                     navigateToHeadTracking = { navigate(Screen.HeadTracking(macAddress)) },
                     navigateToAccessibility = { navigate(Screen.Accessibility(macAddress)) },
                     navigateToVersion = { navigate(Screen.VersionInfo(macAddress)) },
@@ -332,19 +330,6 @@ fun RenderScreenContent(
             HearingProtectionScreen(
                 viewModel = appleViewModel,
                 navigateBack = navigateBack,
-            )
-        }
-
-        is Screen.Equalizer -> {
-            val device = devices[screen.macAddress] as? AppleDevice ?: return
-            val factory = createAppleViewModelFactory(LocalContext.current, device, appDataRepository, recordingRepository, heartRateRepository)
-            val appleViewModel: AppleViewModel = viewModel(
-                key = "${screen.macAddress.value}:${device.connectionNumber}",
-                factory = factory
-            )
-            EqualizerRoute(
-                viewModel = appleViewModel,
-                navigateBack = navigateBack
             )
         }
 

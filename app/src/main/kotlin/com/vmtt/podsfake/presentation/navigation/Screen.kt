@@ -63,11 +63,6 @@ sealed interface Screen: NavKey {
     ): DeviceScreen
 
     @Serializable
-    data class Equalizer(
-        override val macAddress: MacAddress
-    ): DeviceScreen
-
-    @Serializable
     data class LongPress(
         override val macAddress: MacAddress,
         val bud: String
