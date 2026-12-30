@@ -25,7 +25,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import com.vmtt.podsfake.R
 import com.vmtt.podsfake.core.bluetooth.aacp.types.ControlCommandIdentifier
 import com.vmtt.podsfake.core.devices.AirPodsSpecs
@@ -38,7 +38,6 @@ import com.vmtt.podsfake.presentation.design.PodsSection
 import com.vmtt.podsfake.presentation.design.PodsToggleRow
 import com.vmtt.podsfake.presentation.icons.LocalIcons
 import com.vmtt.podsfake.presentation.viewmodel.AppleViewModel
-import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun AccessibilitySettingsScreen(
@@ -112,13 +111,13 @@ fun AccessibilitySettingsScreen(
 
     LaunchedEffect(toneVolumeValue) {
         snapshotFlow {
-            toneVolumeValue.floatValue
+            toneVolumeValue.floatValue.toInt()
         }
-            .debounce(100.milliseconds)
+            .distinctUntilChanged()
             .collect {
                 viewModel.setControlCommand(
                     ControlCommandIdentifier.CHIME_VOLUME,
-                    byteArrayOf(it.toInt().toByte(), 0x50)
+                    byteArrayOf(it.toByte(), 0x50)
                 )
             }
     }

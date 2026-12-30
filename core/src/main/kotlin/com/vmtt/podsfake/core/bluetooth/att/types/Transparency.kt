@@ -18,16 +18,10 @@
 
 package com.vmtt.podsfake.core.bluetooth.att.types
 
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import com.vmtt.podsfake.core.bluetooth.att.ATTHandle
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import kotlin.time.Duration.Companion.milliseconds
 
 data class TransparencySettings(
     val enabled: Boolean,
@@ -140,13 +134,10 @@ fun parseTransparencySettingsResponse(data: ByteArray): TransparencySettings? {
     )
 }
 
-private var debounceJob: Job? = null
-
 fun sendTransparencySettings(writer: (ATTHandle, ByteArray) -> Unit, transparencySettings: TransparencySettings) {
-    debounceJob?.cancel()
-    debounceJob = CoroutineScope(Dispatchers.IO).launch {
-        delay(100.milliseconds)
-        try {
+    // Gửi ngay khi người dùng thay đổi, không chờ 100ms hay đóng
+    // popup; writer tự chuyển sang luồng nền ở tầng view model.
+    try {
             val buffer = ByteBuffer.allocate(
                 if (transparencySettings.ownVoiceAmplification != null) 104 else 100
             ).order(ByteOrder.LITTLE_ENDIAN)
@@ -175,8 +166,7 @@ fun sendTransparencySettings(writer: (ATTHandle, ByteArray) -> Unit, transparenc
 
             val data = buffer.array()
             writer(ATTHandle.TRANSPARENCY, data)
-        } catch (e: IOException) {
-            e.printStackTrace()
-        }
+    } catch (e: IOException) {
+        e.printStackTrace()
     }
 }

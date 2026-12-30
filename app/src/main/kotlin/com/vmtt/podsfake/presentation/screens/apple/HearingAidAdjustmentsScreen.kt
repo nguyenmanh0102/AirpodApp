@@ -27,7 +27,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.flow.debounce
 import com.vmtt.podsfake.R
 import com.vmtt.podsfake.core.bluetooth.aacp.types.ControlCommandIdentifier
 import com.vmtt.podsfake.core.bluetooth.att.ATTHandle
@@ -41,7 +40,6 @@ import com.vmtt.podsfake.presentation.design.PodsSection
 import com.vmtt.podsfake.presentation.design.PodsToggleRow
 import com.vmtt.podsfake.presentation.icons.LocalIcons
 import com.vmtt.podsfake.presentation.viewmodel.AppleViewModel
-import kotlin.time.Duration.Companion.milliseconds
 
 private const val TAG = "HearingAidAdjustments"
 
@@ -120,7 +118,6 @@ fun HearingAidAdjustmentsScreen(
                 initialized.value
             )
         }
-            .debounce(300.milliseconds)
             .collect { values ->
                 val isInitialized = values[8] as Boolean
                 if (!isInitialized) return@collect

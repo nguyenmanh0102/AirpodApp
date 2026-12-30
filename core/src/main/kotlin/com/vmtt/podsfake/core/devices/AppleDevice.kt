@@ -710,7 +710,12 @@ class AppleDevice(
         require(low in 0..100)
         require(mid in 0..100)
         require(high in 0..100)
-        aacp.setCustomEq(_state.value.customEq.copy(low = low, mid = mid, high = high))
+        // Kéo/chọn mức EQ là ý muốn nghe ngay: gửi kèm trạng
+        // thái bật (2) trong cùng một gói, không để mức mới nằm
+        // chờ tới khi đóng popup hay bật lại thủ công.
+        aacp.setCustomEq(
+            _state.value.customEq.copy(state = 2, low = low, mid = mid, high = high)
+        )
     }
 
     // AACPManager sets hrmActive true when a valid reading is received

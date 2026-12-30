@@ -35,7 +35,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
-import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import com.vmtt.podsfake.R
 import com.vmtt.podsfake.presentation.design.AudioFilterSection
 import com.vmtt.podsfake.presentation.design.PodsCard
@@ -49,7 +49,6 @@ import com.vmtt.podsfake.presentation.design.PodsSection
 import com.vmtt.podsfake.presentation.viewmodel.AppleUiState
 import com.vmtt.podsfake.presentation.viewmodel.AppleViewModel
 import kotlin.math.roundToInt
-import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun EqualizerRoute(
@@ -125,22 +124,30 @@ fun EqualizerScreen(
             val currentPreset by rememberUpdatedState(selectedPreset)
             val currentEq by rememberUpdatedState(customEq)
 
+            // Áp dụng ngay tức thì khi kéo/chọn, không chờ đóng
+            // popup: mỗi lần mức nguyên Trầm/Trung/Cao đổi là gửi
+            // gói EQ xuống AirPods ngay. distinctUntilChanged chỉ
+            // lọc các khung hình trùng cùng một mức nguyên để
+            // không spam gói, không phải chờ theo thời gian.
             LaunchedEffect(offsets) {
                 snapshotFlow {
                     Triple(
-                        offsets[0].floatValue,
-                        offsets[1].floatValue,
-                        offsets[2].floatValue
+                        100 - ((offsets[0].floatValue / (2 * maxOffset) + 0.5f) * 100).roundToInt(),
+                        100 - ((offsets[1].floatValue / (2 * maxOffset) + 0.5f) * 100).roundToInt(),
+                        100 - ((offsets[2].floatValue / (2 * maxOffset) + 0.5f) * 100).roundToInt()
                     )
                 }
-                    .debounce(100.milliseconds)
-                    .collect { (lowF, midF, highF) ->
-                        val low =
-                            100 - ((lowF / (2 * maxOffset) + 0.5f) * 100).roundToInt()
-                        val mid =
-                            100 - ((midF / (2 * maxOffset) + 0.5f) * 100).roundToInt()
-                        val high =
-                            100 - ((highF / (2 * maxOffset) + 0.5f) * 100).roundToInt()
+                    .distinctUntilChanged()
+                    .collect { (low, mid, high) ->
+                        // Lần phát đầu khi mở popup trùng mức hiện
+                        // tại thì không gửi lại; thay đổi thật mới
+                        // áp dụng ngay.
+                        if (low == currentEq.low &&
+                            mid == currentEq.mid &&
+                            high == currentEq.high
+                        ) {
+                            return@collect
+                        }
 
                         // Kéo tay lệch khỏi preset đang chọn thì
                         // chuyển thành Tuỳ chỉnh; áp preset không bị
@@ -231,6 +238,10 @@ fun EqualizerScreen(
                             offsets[0].floatValue = 0f
                             offsets[1].floatValue = 0f
                             offsets[2].floatValue = 0f
+                            // Đặt lại cũng áp dụng ngay, không chờ
+                            // luồng snapshot hay đóng popup.
+                            setCustomEqEnabled(true)
+                            setCustomEq(50, 50, 50)
                         }
                     )
                 }

@@ -82,7 +82,6 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.lens
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -882,7 +881,7 @@ fun NoiseControlSettingsPreview() {
 
                     LaunchedEffect(Unit) {
                         snapshotFlow { sliderValue.floatValue.toInt() }
-                            .debounce(50.milliseconds)
+                            .distinctUntilChanged()
                             .collect {
                                 sliderValue.floatValue = it.toFloat()
                                 strength.intValue = it

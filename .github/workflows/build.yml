@@ -17,27 +17,44 @@ jobs:
           distribution: temurin
           java-version: '21'
 
+      # Signing key lives only in GitHub Secrets. Fail early with a
+      # clear message instead of building for minutes and then failing
+      # at packageRelease with "keystore password was incorrect".
+      - name: Restore and verify signing keystore from secrets
+        env:
+          PODS_KEYSTORE_BASE64: ${{ secrets.PODS_KEYSTORE_BASE64 }}
+          PODS_STORE_PASSWORD: ${{ secrets.PODS_STORE_PASSWORD }}
+          PODS_KEY_ALIAS: ${{ secrets.PODS_KEY_ALIAS }}
+          PODS_KEY_PASSWORD: ${{ secrets.PODS_KEY_PASSWORD }}
+        run: |
+          missing=""
+          [ -n "$PODS_KEYSTORE_BASE64" ] || missing="$missing PODS_KEYSTORE_BASE64"
+          [ -n "$PODS_STORE_PASSWORD" ] || missing="$missing PODS_STORE_PASSWORD"
+          [ -n "$PODS_KEY_ALIAS" ] || missing="$missing PODS_KEY_ALIAS"
+          [ -n "$PODS_KEY_PASSWORD" ] || missing="$missing PODS_KEY_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "::error::Missing GitHub Secrets:$missing"
+            echo "Add all four signing secrets in Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+          mkdir -p signing
+          printf '%s' "$PODS_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > signing/pods.keystore
+          if [ ! -s signing/pods.keystore ]; then
+            echo "::error::PODS_KEYSTORE_BASE64 decoded to an empty keystore."
+            exit 1
+          fi
+          if ! keytool -list -keystore signing/pods.keystore -storepass "$PODS_STORE_PASSWORD" -alias "$PODS_KEY_ALIAS" > /dev/null 2>&1; then
+            echo "::error::Signing secret mismatch: PODS_STORE_PASSWORD or PODS_KEY_ALIAS does not match PODS_KEYSTORE_BASE64."
+            exit 1
+          fi
+          echo "Signing keystore restored and verified from GitHub Secrets."
+
       - name: Install SDK packages
         run: |
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
           yes | sdkmanager --licenses > /dev/null || true
           sdkmanager --channel=3 "platforms;android-37" "build-tools;37.0.0" || sdkmanager --channel=3 "platforms;android-37.2" "build-tools;37.0.0"
           sdkmanager "cmake;3.22.1" "ndk;30.0.14904198"
-
-      # Optional: if the PODS_KEYSTORE_BASE64 secret is set, it replaces
-      # the committed signing/pods.keystore before building (see README).
-      # Without the secret the committed keystore is used as-is.
-      - name: Restore signing keystore from secret (if set)
-        env:
-          PODS_KEYSTORE_BASE64: ${{ secrets.PODS_KEYSTORE_BASE64 }}
-        run: |
-          if [ -n "$PODS_KEYSTORE_BASE64" ]; then
-            mkdir -p signing
-            printf '%s' "$PODS_KEYSTORE_BASE64" | base64 -d > signing/pods.keystore
-            echo "Signing keystore restored from GitHub Secret."
-          else
-            echo "No PODS_KEYSTORE_BASE64 secret; using committed keystore."
-          fi
 
       - name: Fetch binary assets from upstream
         run: bash fetch-binaries.sh

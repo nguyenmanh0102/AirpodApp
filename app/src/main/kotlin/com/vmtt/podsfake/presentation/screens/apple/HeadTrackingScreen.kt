@@ -66,7 +66,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import com.vmtt.podsfake.R
 import com.vmtt.podsfake.core.data.apple.BuddyState
@@ -267,10 +267,10 @@ fun HeadTrackingScreen(
                 }
 
                 LaunchedEffect(sliderValue) {
-                    snapshotFlow { sliderValue.floatValue }
-                        .debounce(100.milliseconds)
+                    snapshotFlow { sliderValue.floatValue.toInt() }
+                        .distinctUntilChanged()
                         .collect { value ->
-                            viewModel.setHeadTrackingInterval(value.toInt().milliseconds)
+                            viewModel.setHeadTrackingInterval(value.milliseconds)
                         }
                 }
 

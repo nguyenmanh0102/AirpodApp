@@ -48,7 +48,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.filterNotNull
 import com.vmtt.podsfake.R
 import com.vmtt.podsfake.core.bluetooth.att.ATTHandle
@@ -61,7 +60,6 @@ import com.vmtt.podsfake.presentation.design.podsCornerDp
 import com.vmtt.podsfake.presentation.design.podsPalette
 import com.vmtt.podsfake.presentation.viewmodel.AppleUiState
 import com.vmtt.podsfake.presentation.viewmodel.AppleViewModel
-import kotlin.time.Duration.Companion.milliseconds
 
 private const val TAG = "UpdateHearingTestScreen"
 
@@ -174,7 +172,6 @@ fun UpdateHearingTestScreen(
             )
         }
             .filterNotNull()
-            .debounce(300.milliseconds)
             .collect { settings ->
                 hearingAidSettings.value = settings
                 Log.d(TAG, "Updated settings: $settings")

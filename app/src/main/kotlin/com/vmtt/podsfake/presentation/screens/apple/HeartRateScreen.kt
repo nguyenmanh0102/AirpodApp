@@ -104,8 +104,7 @@ import java.util.Date
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
-import kotlinx.coroutines.flow.debounce
-import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 // Thang đo của mặt đồng hồ Pods: 40-200 bpm trên cung 270 độ.
 private const val BPM_MIN = 40f
@@ -201,10 +200,10 @@ fun HeartRateScreen(
         mutableFloatStateOf(settings.hrmAlertThreshold.toFloat())
     }
     LaunchedEffect(heartRateAlertSlider) {
-        snapshotFlow { heartRateAlertSlider.floatValue }
-            .debounce(250.milliseconds)
+        snapshotFlow { heartRateAlertSlider.floatValue.toInt() }
+            .distinctUntilChanged()
             .collect { value ->
-                updateSettings { it.copy(hrmAlertThreshold = value.toInt()) }
+                updateSettings { it.copy(hrmAlertThreshold = value) }
             }
     }
 

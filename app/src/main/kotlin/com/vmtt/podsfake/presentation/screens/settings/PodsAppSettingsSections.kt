@@ -79,9 +79,8 @@ import com.vmtt.podsfake.presentation.viewmodel.AppSettingsViewModel
 import com.vmtt.podsfake.privileged.PrivilegeDetector
 import com.vmtt.podsfake.utils.XposedState
 import kotlin.system.exitProcess
-import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
-import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 /** Các popup tuỳ chọn của thẻ Ứng dụng, gom đúng loại. */
 private enum class ApplicationSheet {
@@ -672,7 +671,7 @@ private fun PodsCustomColorSliders(viewModel: AppSettingsViewModel) {
 
     LaunchedEffect(hue, saturation, lightness) {
         snapshotFlow { Triple(hue, saturation, lightness) }
-            .debounce(150.milliseconds)
+            .distinctUntilChanged()
             .collect { (h, s, l) ->
                 viewModel.updateSettings {
                     it.copy(
@@ -691,7 +690,7 @@ private fun PodsCustomColorSliders(viewModel: AppSettingsViewModel) {
     }
     LaunchedEffect(contrastSliderValue.floatValue) {
         snapshotFlow { contrastSliderValue.floatValue }
-            .debounce(150.milliseconds)
+            .distinctUntilChanged()
             .collect { value ->
                 viewModel.updateSettings { it.copy(contrastLevel = value.toDouble()) }
             }

@@ -64,16 +64,15 @@ kotlin {
 
 android {
     signingConfigs {
-        // Fixed Pods signing key: every GitHub Actions build must use the
-        // same certificate, otherwise Android refuses to install the new
-        // APK over the old one. Passwords can be overridden from GitHub
-        // Secrets (see README, "Chữ ký cố định"); the defaults match the
-        // keystore committed at signing/pods.keystore.
+        // Signing key and passwords come only from GitHub Secrets in CI
+        // (PODS_KEYSTORE_BASE64 / PODS_STORE_PASSWORD / PODS_KEY_ALIAS /
+        // PODS_KEY_PASSWORD). No keystore or fallback password is kept in
+        // the repository; the workflow verifies the secrets before building.
         create("pods") {
             storeFile = rootProject.file("signing/pods.keystore")
-            storePassword = System.getenv("PODS_STORE_PASSWORD")?.takeIf { it.isNotBlank() } ?: "PodsSigning-2026"
+            storePassword = System.getenv("PODS_STORE_PASSWORD")?.takeIf { it.isNotBlank() } ?: ""
             keyAlias = System.getenv("PODS_KEY_ALIAS")?.takeIf { it.isNotBlank() } ?: "pods"
-            keyPassword = System.getenv("PODS_KEY_PASSWORD")?.takeIf { it.isNotBlank() } ?: "PodsSigning-2026"
+            keyPassword = System.getenv("PODS_KEY_PASSWORD")?.takeIf { it.isNotBlank() } ?: ""
         }
         if (releaseSigningAvailable) {
             create("release") {

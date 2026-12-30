@@ -15,5 +15,8 @@ crowdin.yml
 .cxx
 local.properties
 /.kotlin
-# Fixed Pods signing key must reach GitHub Actions (see README).
-!signing/pods.keystore
+# Signing key lives only in GitHub Secrets; never commit it.
+signing/*.keystore
+*.keystore
+*.jks
+pods-keystore-base64.txt
